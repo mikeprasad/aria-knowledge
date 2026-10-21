@@ -1,20 +1,23 @@
 # ARIA Value Analysis — Evidence Digest
 
-**Last updated:** 2026-10-20 · **Plugin version analyzed:** v2.56.0 (published 2026-10-20) · **Evidence base:** N=1 (plugin author's projects)
+**Last updated:** 2026-10-21 · **Plugin version analyzed:** v2.56.0 (published 2026-10-20); gate-log effort read after the v2.57.0 backfill · **Evidence base:** N=1 (plugin author's projects)
+
+*Re-derived on 2026-10-21: the corpus tables and findings #1, #2, #3 and #5. Carried from the 2026-10-20 measurement and not re-run: the cost surface and findings #4 and #6.*
 
 This document summarizes measured and estimated evidence for whether ARIA is *objectively valuable* when added to Claude Code. It accompanies the [README](../README.md)'s "Evidence and limits" framing with concrete numbers.
 
 > **Limits up front:** All evidence below is from the plugin author's own multi-project work. No controlled A/B study, no inter-developer variance data, no randomized model comparison. Treat these as **calibration anchors for high-capability reasoning models**, not universal claims — results on lower-tier models may differ.
 >
-> A gate's behaviour is a product of *its skill definition **and** the model executing it* — and until v2.48.0 only the first half was recorded. Since then every gate log records the model that ran it, so model transitions are now read from the logs rather than reconstructed from transcripts. **Reasoning effort is the half that is still mostly missing** (see finding #3).
+> A gate's behaviour is a product of *its skill definition **and** the model executing it* — and until v2.48.0 only the first half was recorded. Since then every gate log records the model that ran it, so model transitions are now read from the logs rather than reconstructed from transcripts. **Reasoning effort** has been stamped from the runtime since v2.57.0, and older logs were backfilled from the transcript record of the write that created them. About a third of model-bearing runs still read `unrecorded`, because their transcripts no longer exist (see finding #3).
 
-> **What changed since the 2026-08-22 (v2.46.5) revision.** The corpus grew ~2.5×: **2,028 `/prospect` runs carrying a verdict (2,068 logs), 848 `/retrospect` logs and 277 `/preflight` logs** (vs 811, 336 and none counted). Five things moved, and two of them are corrections:
+> **What changed since the 2026-08-22 (v2.46.5) revision.** The corpus grew ~2.5×: **2,033 `/prospect` runs carrying a verdict (2,073 logs), 851 `/retrospect` logs and 281 `/preflight` logs** (vs 811, 336 and none counted). Five things moved, and two of them are corrections. A sixth item records two corrections to this revision's own first draft:
 >
-> 1. ⭐ **The open question from last revision is answered — for the post-v2.48.0 era.** The `no_movement` tally now records *why* a premise stayed unsettled. Across **1,153 runs** that carry the split: of every premise the gate failed to settle, **94.6% are structural** (needs execution, an install, live data or a named human) and only **5.4% are capability-limited**. The gate now settles **~99% of the premises any reasoning pass could settle.** A sampled audit of the labels found ~12 of 15 clearly right (finding #2).
-> 2. ⭐ **A second model transition, Opus 5 → Opus 5.5 on 2026-09-23, recorded by the logs themselves.** Premises examined per run rose 4.36 → 4.82 (+11%), the capability-limited residual halved again, and **falsifications per run held flat (1.01 → 0.96)**. The needs-changes rate fell 94% → 88% — but **at matched effort (`high`) it did not move at all (92.7% vs 93.3%)**; the drop sits entirely in runs whose effort is unrecorded. Read as an effort/composition question, not a quality signal (finding #3).
+> 1. ⭐ **The open question from last revision is answered — for the post-v2.48.0 era.** The `no_movement` tally now records *why* a premise stayed unsettled. Across **1,177 runs** that carry the split: of every premise the gate failed to settle, **94.0% are structural** (needs execution, an install, live data or a named human) and only **6.0% are capability-limited**. The gate now settles **~99% of the premises any reasoning pass could settle.** A sampled audit of the labels found ~12 of 15 clearly right (finding #2).
+> 2. ⭐ **A second model transition, Opus 5 → Opus 5.5 on 2026-09-23, recorded by the logs themselves.** Premises examined per run rose 4.36 → 4.78 (+10%), the capability-limited residual more than halved, and **falsifications per run held flat (1.01 → 0.96)**. The needs-changes rate fell 94% → 88%, **and the fall survives at matched, harness-recorded effort** (`high`: 93.5% → 88.9%). It sits in plans where the gate falsified nothing: on those, Opus 5 still asked for changes 91% of the time and Opus 5.5 70%. That is a change in how the verdict is assigned, not in detection, and effort does not explain it (finding #3).
 > 3. ⛔ **CORRECTION — every earlier revision's SessionStart cost was a cost the model never paid, and the guidance it carried never reached the model.** ARIA's original SessionStart hook emits `systemMessage`, which renders in the user's terminal and is not added to model context; this was found by transcript record type on 2026-08-25 and is re-confirmed in this revision's own session transcript. v2.48.0 moved the working rules into a user-scope rules file delivered through the instruction-file channel. **The model-delivered fixed cost is therefore now ~10,900 tokens (default config), up from a true ~4,900 — and the increase is the price of the rules actually arriving.** The previously published "~5,850" was neither the old delivered cost nor the new one.
 > 4. ⛔ **CORRECTION — the pattern-canonicalization backlog was overstated.** Last revision reported 143 recurring pattern names undefined, "including the third-most-hit name". That census never read `rules/prospect-patterns.md`, which already defined that name (verified against the knowledge repo as of 2026-08-22). Re-counted across all three rule libraries, **125 of 607 recurring names are undefined, carrying 7.4% of hits** (finding #4).
 > 5. ⚠ **A named revision trigger fired: the external-fetch hook's cost now exceeds its own timeout.** It greps the whole knowledge corpus (now 2.1 GB, 1.5 GB of it retained transcript captures). In 3 of 4 probes with real documentation hosts the scan took **7.5–32 s against a 5 s hook timeout**, so the harness cancels it and the hook never emits — the fetch proceeds and the protection is silently absent (see cost surface).
+> 6. ⛔ **CORRECTION (2026-10-21) to this revision's first draft, twice:** (a) the yield census skipped the 37 prospect logs that write `sourcing_pass:` inline (`{ candidates: 3, … }`), so it counted 1,990 runs with a block where all but one of 2,033 carry one; (b) finding #3's matched-effort test used model-self-reported effort, which disagreed with the harness record on 24% of the logs that could be checked — re-run on harness-recorded effort, its "effort explains the verdict drop" reading fails.
 >
 > *(Prior lineage, retained for the decision trail: the v2.40.2 → v2.46.5 revision grew the corpus ~1.5×, introduced the Evidence-Sourcing Pass counts (401 falsified / 795 runs), located the Opus 4.8 → Opus 5 step on 2026-07-25, and retired the needs-changes rate as a plan-quality measure. The v2.30.1 → v2.40.2 revision grew the corpus ~1.9× and the pattern library 88 → 120. The v2.25.x → v2.30.1 revision grew the corpus ~1.6×. Earlier, v2.18.x → v2.25.x grew the corpus 10–13× and retired a small-sample "only 1 of 14 was clean" artifact. **Every revision through v2.46.5 counted SessionStart guidance as model-delivered cost; correction 3 above supersedes all of those figures.**)*
 
@@ -25,10 +28,10 @@ This document summarizes measured and estimated evidence for whether ARIA is *ob
 | Question | Answer |
 |---|---|
 | **What's the core value?** | **Better code, fewer errors, fewer turns.** Higher accuracy + better reasoning + early error catching, compounding into less rework. Without ARIA, the same errors get shipped, then debugged, then re-fixed, then re-verified — each cycle is multiples of the token cost of catching it pre-execution. |
-| **Does ARIA measurably improve Claude Code's output?** | **Yes — by direct count.** Across 1,990 `/prospect` runs the Evidence-Sourcing Pass **falsified 1,607 premises before execution**; `/retrospect` found **186 fixes believed shipped but absent from the bundle**. |
-| **Are ARIA's gates getting more effective?** | **The 2026-07-25 step held, and one part of it has hit its ceiling.** Falsifications per run have sat at **~1.0 for three months** across ~2,000 runs and a second model transition. Settling is saturated: the gate settles **~99% of premises a reasoning pass *can* settle**; what remains unsettled is 95% execution-gated. |
-| **So is the underlying *plan quality* improving?** | **Still not claimable.** The sensitivity confound from last revision is now controlled, but a new one replaced it: effort is unrecorded on 64% of runs. At matched effort the verdict rate is flat across the Opus 5 → 5.5 transition. |
-| **Won't better models make ARIA unnecessary?** | **The data still points the other way, with a sharper shape.** At both model transitions the same gate examined more of each plan (3.49 → 4.26 → 4.82 premises/run in adjacent windows), and settling reached its ceiling — and the gate is what aims that capability at the plan. The residual a better model *cannot* touch is execution-gated, which is the job of the execution-side gates (`/preflight`, `/retrospect`), not a reason to drop the pre-mortem. |
+| **Does ARIA measurably improve Claude Code's output?** | **Yes — by direct count.** Across 2,032 `/prospect` runs the Evidence-Sourcing Pass **falsified 1,640 premises before execution**; `/retrospect` found **186 fixes believed shipped but absent from the bundle**. |
+| **Are ARIA's gates getting more effective?** | **The 2026-07-25 step held, and one part of it has hit its ceiling.** Falsifications per run have sat at **~1.0 for three months** across ~2,000 runs and a second model transition. Settling is saturated: the gate settles **~99% of premises a reasoning pass *can* settle**; what remains unsettled is 94% execution-gated. |
+| **So is the underlying *plan quality* improving?** | **Still not claimable.** Detection sensitivity and reasoning effort are both controlled for the Opus 5 → 5.5 transition, and the verdict rate still fell — at matched, harness-recorded effort too. The fall sits in plans where nothing was falsified: a change in how the verdict is assigned, not a measured change in plan quality. |
+| **Won't better models make ARIA unnecessary?** | **The data still points the other way, with a sharper shape.** At both model transitions the same gate examined more of each plan (3.49 → 4.37 → 4.78 premises/run in adjacent windows), and settling reached its ceiling — and the gate is what aims that capability at the plan. The residual a better model *cannot* touch is execution-gated, which is the job of the execution-side gates (`/preflight`, `/retrospect`), not a reason to drop the pre-mortem. |
 | **What does ARIA cost per session?** | **~10,900 tokens fixed + ~325 per edit** (default config, model-delivered). Heavy edit sessions: ~43K. With user-authored rules: up to ~13,400 fixed. Rules also load into subagents (by design; not measured here). |
 | **What does ARIA save per session?** | **Direct: 0 to ~150K tokens** (typically 20–60K for corpus-engaged sessions). **Indirect (larger): work-shipped-wrong avoided.** At ~1 falsified premise per `/prospect` run (~3K tokens to run), avoided rework dominates the direct savings. |
 | **What's the wall-clock impact?** | **~1–2% from hooks, unchanged since v2.46.5** when measured side by side (~450 ms per edit). Worst cases: an edit whose Rule 22 marker is not yet recorded can wait up to 40 s; the external-fetch hook costs up to its 5 s timeout per new rare surface. |
@@ -52,9 +55,9 @@ This document summarizes measured and estimated evidence for whether ARIA is *ob
 | **Why a premise stayed unsettled** | **Measured directly (new, since v2.48.0)** | `no_movement_capability` / `no_movement_structural`, classified by the gate at decision time; label accuracy sample-audited |
 | **Gate effectiveness (yield) over time** | Measured directly | Premises examined, share settled, falsifications **per run**, by window |
 | **Which model produced a gate run** | **Recorded (new, since v2.48.0)** | `model:` frontmatter field; earlier runs reconstructed from transcripts |
-| **Which effort level produced a gate run** | **Mostly unrecorded** | `effort:` field exists but reads `unrecorded` on 64% of runs — the executing model cannot see its own effort level |
+| **Which effort level produced a gate run** | **Partly recorded, from the harness (since v2.57.0)** | `effort:` is stamped from the runtime; older logs backfilled from the transcript record of the write that created them. Of 1,182 model-bearing prospect logs: 41% harness-recorded, 27% an unverifiable self-report, 32% `unrecorded` or missing |
 | **Output quality** | Multiple measurable proxies | Verdict distributions, pattern recurrence, audit dispositions |
-| **Plan-quality *trend*** | **Not measurable** | Confounded by effort mix (finding #3) |
+| **Plan-quality *trend*** | **Not measurable** | The Opus 5 → 5.5 verdict change survives matched effort and is unattributed (finding #3) |
 | **Cross-developer applicability** | Not measured | N=1 only |
 | **Long-tail value** | Not measured | Knowledge used 6+ months out is uncomputable in a session-scoped review |
 
@@ -71,11 +74,11 @@ Numbers come from one author's gate logs over roughly five and a half months. Be
 | July | 156 | 92 | — | 8.4 | Opus 4.8 → **Opus 5 (from the 25th)** |
 | August | 349 | 114 | 37 | 7.3 | Opus 5 |
 | September | 851 | 364 | 163 | 7.1 | Opus 5 → **Opus 5.5 (from the 23rd)** |
-| October (to 21st) | 194 | 103 | 77 | 7.6 | Opus 5.5 |
+| October (to 21st) | 199 | 106 | 81 | 7.6 | Opus 5.5 |
 
-**Model timeline.** The 2026-07-25 Opus 4.8 → Opus 5 transition was reconstructed from transcript metadata last revision (bound: the most recent ~160 transcripts). The **2026-09-23 Opus 5 → Opus 5.5 transition is read directly from gate frontmatter**: Opus 5 logs run through 2026-09-23 (13 that day, 5 more through 2026-10-04), and Opus 5.5 begins the same day (77 logs on the 23rd). Small secondary populations: `claude-fable-5` (8), `claude-opus-4-8` (3), `claude-fable-5-1` (2). 891 logs carry no `model:` field — all logs before v2.48.0, plus 26 written after the field shipped.
+**Model timeline.** The 2026-07-25 Opus 4.8 → Opus 5 transition was reconstructed from transcript metadata last revision (bound: the most recent ~160 transcripts). The **2026-09-23 Opus 5 → Opus 5.5 transition is read directly from gate frontmatter**: Opus 5 logs run through 2026-09-23 (13 that day, 5 more through 2026-10-04), and Opus 5.5 begins the same day (82 logs on the 23rd). Small secondary populations: `claude-fable-5` (8), `claude-opus-4-8` (3), `claude-fable-5-1` (2). 891 logs carry no `model:` field — all logs before v2.48.0, plus 26 written after the field shipped.
 
-**Work mix.** The window spans a design-system/CSS framework, this plugin itself, a client product monorepo, a mobile rebuild, a consumer mobile app, an agency-tooling workspace, and one mature production web/backend codebase. That last one dominates the recent corpus: **62% of August, 66% of September and 74% of October** prospect runs. Per-project decompositions are reported wherever a pooled figure could hide a mix shift.
+**Work mix.** The window spans a design-system/CSS framework, this plugin itself, a client product monorepo, a mobile rebuild, a consumer mobile app, an agency-tooling workspace, and one mature production web/backend codebase. That last one dominates the recent corpus: **64% of August, 67% of September and 75% of October** prospect runs. Per-project decompositions are reported wherever a pooled figure could hide a mix shift.
 
 **Volume is not uniform.** September alone is 42% of the prospect corpus. Per-month and per-window figures are reported throughout rather than pooled totals alone.
 
@@ -224,38 +227,38 @@ These are counterfactual estimates — "what ARIA replaces vs what would otherwi
 
 ## Measured quality findings
 
-Sample sizes are now ~140× the v2.18.x revision (2,028 `/prospect` runs carrying a verdict and 848 `/retrospect` logs, vs 14 and 15).
+Sample sizes are now ~140× the v2.18.x revision (2,033 `/prospect` runs carrying a verdict and 851 `/retrospect` logs, vs 14 and 15).
 
 ### 1. Errors caught before execution (Evidence-Sourcing Pass) — *strongest evidence in this document*
 
 Both gates run an Evidence-Sourcing Pass that identifies unsupported premises in a plan and resolves each one against ground truth, recording the result in frontmatter. This is a **direct count of errors caught**, not a proxy.
 
-Across **1,990 prospect runs** carrying a parseable block:
+Across **2,032 prospect runs** carrying a parseable block (both the indented form and the inline `sourcing_pass: { … }` form; this revision's first draft skipped the 37 inline logs):
 
 | Outcome | Count | % of candidates |
 |---|---:|---:|
-| Candidate premises examined | **8,336** | — |
-| Upgraded → **validated** | 5,065 | 60.8% |
-| Upgraded → **FALSIFIED** | **1,607** | **19.3%** |
-| No movement (not settled in-pass) | 1,753 | 21.0% |
+| Candidate premises examined | **8,498** | — |
+| Upgraded → **validated** | 5,165 | 60.8% |
+| Upgraded → **FALSIFIED** | **1,640** | **19.3%** |
+| No movement (not settled in-pass) | 1,783 | 21.0% |
 
 *(The three outcomes sum to 101.1% of candidates: a handful of logs tally more outcomes than candidates. Reported as recorded rather than normalised.)*
 
-**1,607 premises a plan depended on were measured false before any code was written** — up from 401 last revision, at roughly one per run since late July. A falsified premise is a plan whose stated basis was wrong, not a stylistic correction.
+**1,640 premises a plan depended on were measured false before any code was written** — up from 401 last revision, at roughly one per run since late July. A falsified premise is a plan whose stated basis was wrong, not a stylistic correction.
 
 On the retrospect side the same machinery runs against shipped work:
 
 | Retrospect sourcing outcome | Count |
 |---|---:|
-| Fix claims verified present in the shipped bundle | 1,806 |
+| Fix claims verified present in the shipped bundle | 1,808 |
 | **Fix claims found ABSENT from the bundle** | **186** |
 | Outcome claims validated | 1,636 |
-| Outcome claims partially validated | 435 |
+| Outcome claims partially validated | 437 |
 | Outcome claims **invalidated** | 17 |
 
 **186 fixes were believed shipped and were not in the bundle** — a green local test says nothing about whether the change reached the artifact.
 
-**Signal strength: HIGH.** Numerator and denominator are explicit in machine-readable frontmatter across 1,990 of 2,028 runs (98%).
+**Signal strength: HIGH.** Numerator and denominator are explicit in machine-readable frontmatter on 2,032 of 2,033 runs — all but one.
 
 ### 2. Gate effectiveness — the step held, and settling reached its ceiling
 
@@ -272,46 +275,46 @@ Per `/prospect` run, by month (denominator = runs carrying a sourcing block):
 
 | Month | n | Premises/run | Share settled | **Falsifications/run** | Needs changes |
 |---|---:|---:|---:|---:|---:|
-| May | 82 | 5.30 | 61.3% | 0.78 | 84.1% |
-| June | 396 | 3.05 | 64.9% | 0.24 | 62.9% |
-| July | 156 | 3.82 | 64.1% | 0.53 | 74.4% |
-| August | 349 | 4.35 | 82.2% | **1.02** | 92.6% |
-| September | 851 | 4.48 | 85.3% | **1.02** | 91.8% |
-| October | 194 | 4.77 | 83.8% | **0.91** | 82.5% |
+| May | 82 | 5.27 | 61.3% | 0.77 | 84.1% |
+| June | 395 | 3.05 | 64.8% | 0.23 | 62.8% |
+| July | 156 | 3.81 | 63.3% | 0.51 | 74.4% |
+| August | 349 | 4.33 | 82.3% | **1.02** | 92.6% |
+| September | 851 | 4.46 | 85.4% | **1.01** | 91.8% |
+| October | 199 | 4.83 | 84.2% | **0.93** | 82.4% |
 
-The adjacent-window result from last revision (Opus 4.8 → Opus 5 on 2026-07-25: premises examined 3.49 → 4.26, false premises caught **0.30 → 0.97 per run, 3.3×**) was a **step that persisted**, not a spike. About one falsified premise per run has held across ~2,000 runs and a second model transition.
+The adjacent-window result from last revision (Opus 4.8 → Opus 5 on 2026-07-25; re-derived on today's corpus: premises examined 3.49 → 4.37, false premises caught **0.30 → 1.00 per run, 3.3×**) was a **step that persisted**, not a spike. About one falsified premise per run has held across ~2,000 runs and a second model transition.
 
-#### What the split shows (1,153 runs since v2.48.0)
+#### What the split shows (1,177 runs since v2.48.0)
 
 | | Value |
 |---|---:|
-| Runs recording the split | 1,153 (first: 2026-08-26) |
-| Share of examined premises settled | 84.6% |
-| Unsettled premises that are **structural** | **94.6%** (759) |
-| Unsettled premises that are **capability-limited** | **5.4%** (48) — 0.042 per run |
+| Runs recording the split | 1,177 (first: 2026-08-26) |
+| Share of examined premises settled | 84.8% |
+| Unsettled premises that are **structural** | **94.0%** (767 of the 816 the split classifies) |
+| Unsettled premises that are **capability-limited** | **6.0%** (49) — 0.042 per run |
 | **Settled share of *addressable* premises** (examined minus structural) | **99.0%** |
 
-That retires last revision's open question for this era. The 15% of premises still unsettled are not a capability gap a better model will close. **They are execution-gated**, and the remaining headroom on "share settled" belongs to execution — `/preflight`, `/retrospect`'s bundle check, a test run — not to model capability. Retrospect shows the same shape: its unsettled bundle claims are 184 structural / 0 capability, and its unsettled outcome claims 340 structural / 4 capability.
+That retires last revision's open question for this era. The 15% of premises still unsettled are not a capability gap a better model will close. **They are execution-gated**, and the remaining headroom on "share settled" belongs to execution — `/preflight`, `/retrospect`'s bundle check, a test run — not to model capability. Retrospect shows the same shape: its unsettled bundle claims are 184 structural / 0 capability, and its unsettled outcome claims 341 structural / 4 capability.
 
 ⚠ **Bound: the classification is the model's own, made at decision time.** Last revision's audit found after-the-fact labels unreliable (3 of 5 `ATTEMPTED-FAILED` labels described execution-only work). This revision sampled **15 structural labels at random** from September–October logs. **12 clearly described execution-, data- or human-gated premises** (a held container harness, a live backend, future match outcomes, a golden that must be recorded by running). One read as a documentation question a sharper pass might settle, one was borderline, and one was a bare label with no reason. Even if ~1 in 15 structural labels is really capability-limited, addressable-settled stays ~98%. The conclusion survives the error rate; the exact 99.0% does not need to.
 
-⚠ **Data-quality note.** 4 of 1,153 split runs carry a split that does not sum to the pooled `no_movement` (one omits the pooled field). Reported, not repaired.
+⚠ **Data-quality note.** 4 of 1,177 split runs carry a split that does not sum to the pooled `no_movement` (one omits the pooled field). Reported, not repaired.
 
 #### History: how the confound was found (2026-08-22)
 
 Last revision observed the settled share jumping 57.6% → 80.6% across the 07-25 transition but could not attribute it. An experiment re-gated pre-transition plans at their contemporaneous commits and **returned no attribution**. Its first target's six unresolved premises were all execution-gated, so no model could have moved them. A second sample settled 1 of 2. An audit of all 19 attributable targets found the window held roughly *one* genuinely capability-limited premise. The diagnosis — `no_movement` pooled two populations that respond to a better model in opposite ways — produced a schema change rather than a result: the `model`, `effort` and split fields shipped in v2.48.0 three days later. ⚑ The process note from that run still holds: **a pre-mortem checks the premises you wrote; it cannot check the one you did not think to write.** Full record: `logs/experiments/2026-08-22-attribution/RESULT.md`.
 
-The 07-25 analysis itself, summarised because the step it located is the one that persisted. The full version — the half-month verdict series, the per-project table, and the failed split-date control — is in the prior revision of this file (commit `91d8a4b`). Its load-bearing facts:
+The 07-25 analysis itself, summarised because the step it located is the one that persisted. The full version — the half-month verdict series, the per-project table, and the failed split-date control — is in the prior revision of this file (commit `91d8a4b`). Its load-bearing facts, re-derived on today's corpus:
 
-- **The step is dated.** Nearly the whole verdict jump (69.0% → 87.8%) landed in the seven days after 07-25. Unresolved-per-examined ran 38.7% → 35.1% → 35.9% (May–July) and then halved to 17.3% in August.
-- **June's low needs-changes rate (63%) was the least-checked month, not the cleanest.** It had the fewest premises examined per run (3.05) and the fewest falsifications (0.24 per run) of any month. A rate that reads as "cleanest" when detection is weakest is why the verdict series was withdrawn as a quality measure.
-- **The falsified share of *settled* premises also rose:** 9.5% (late June) → 15.4% → 23.5% (July halves) → 29.2% (early August). Better settling alone does not explain that; it stayed confounded between better falsity detection and plans that really contained more false premises. In the split era it sits at 23–28%.
+- **The step is dated.** Nearly the whole verdict jump landed in the seven days after 07-25: needs-changes 68.2% across Jul 1–24 → 87.8% across Jul 25–31. Unresolved-per-examined ran 38.7% → 35.2% → 36.7% (May–July) and then halved to 17.7% in August.
+- **June's low needs-changes rate (63%) was the least-checked month, not the cleanest.** It had the fewest premises examined per run (3.05) and the fewest falsifications (0.23 per run) of any month. A rate that reads as "cleanest" when detection is weakest is why the verdict series was withdrawn as a quality measure.
+- **The falsified share of *settled* premises also rose:** 9.5% (late June) → 15.4% → 23.2% (July halves) → 29.2% (early August). Better settling alone does not explain that; it stayed confounded between better falsity detection and plans that really contained more false premises. In the split era it sits at 23–28%.
 
-| Gate yield, per run | Opus 4.8 (Jul 4–24, n=87) | Opus 5 (Jul 25–Aug 22, n=226) | Change |
+| Gate yield, per run | Opus 4.8 (Jul 4–24, n=87) | Opus 5 (Jul 25–Aug 22, n=230) | Change |
 |---|---:|---:|---:|
-| Premises examined | 3.49 | 4.26 | +22% |
-| Share of them settled | 57.6% | 80.6% | +23 pts — composition still unmeasurable for the 4.8 era (the split began 08-26). *If* the structural share was then what it is now (~15% of examined premises), most of the gain was capability; that premise cannot be checked. |
-| **False premises caught** per run | 0.30 | 0.97 | **3.3×** |
+| Premises examined | 3.49 | 4.37 | +25% |
+| Share of them settled | 57.6% | 79.9% | +22 pts — composition still unmeasurable for the 4.8 era (the split began 08-26). *If* the structural share was then what it is now (~15% of examined premises), most of the gain was capability; that premise cannot be checked. |
+| **False premises caught** per run | 0.30 | 1.00 | **3.3×** |
 
 | Candidate cause of the 07-25 verdict jump | Result |
 |---|---|
@@ -323,15 +326,15 @@ The 07-25 analysis itself, summarised because the step it located is the one tha
 
 #### The verdict distribution — still not a quality measure
 
-Of 2,028 `/prospect` runs carrying a verdict:
+Of 2,033 `/prospect` runs carrying a verdict:
 
 | Verdict | Count | % |
 |---|---:|---:|
-| **PROCEED-WITH-CHANGES** | 1,698 | **83.7%** |
-| PROCEED (clean) | 277 | 13.7% |
+| **PROCEED-WITH-CHANGES** | 1,702 | **83.7%** |
+| PROCEED (clean) | 278 | 13.7% |
 | HOLD / kill | 53 | 2.6% |
 
-The rate is downstream of detection, so last revision withdrew it as a quality trend in either direction. That withdrawal stands. Detection is now saturated, which removes the confound it was withdrawn for — but finding #3 shows a different confound taking its place.
+The rate is downstream of detection, so last revision withdrew it as a quality trend in either direction. That withdrawal stands. Detection is now saturated, which removes the confound it was withdrawn for — but finding #3 shows the verdict still moving, for a reason that is neither detection nor effort.
 
 **Signal strength: HIGH** for falsifications per run and for the structural/capability split (machine-recorded, sampled for label accuracy). **The plan-quality-trend reading remains withdrawn.**
 
@@ -339,32 +342,53 @@ The rate is downstream of detection, so last revision withdrew it as a quality t
 
 This is what last revision asked for: a model change measurable from gate frontmatter on day one. Adjacent 21-day windows, restricted to runs by the window's own model:
 
-| Per `/prospect` run | Opus 5 (Sep 2–22, n=560) | Opus 5.5 (Sep 23–Oct 13, n=357) | Change |
+| Per `/prospect` run | Opus 5 (Sep 2–22, n=565) | Opus 5.5 (Sep 23–Oct 13, n=375) | Change |
 |---|---:|---:|---:|
-| Premises examined | 4.36 | 4.82 | **+11%** |
-| Share settled | 84.7% | 85.5% | +0.8 pts |
-| Addressable share settled | 98.9% | 99.5% | +0.6 pts |
-| Capability-limited residual per run | 0.048 | 0.022 | halved (both tiny) |
+| Premises examined | 4.36 | 4.78 | **+10%** |
+| Share settled | 84.8% | 85.8% | +1.0 pts |
+| Addressable share settled | 99.0% | 99.5% | +0.5 pts |
+| Capability-limited residual per run | 0.048 | 0.021 | more than halved (both tiny) |
 | **False premises caught** | **1.01** | **0.96** | **flat** |
-| Falsified share of settled premises | 27.3% | 23.4% | −3.9 pts |
-| Needs changes | 93.9% | 87.7% | −6.2 pts |
-| Clean PROCEED | 3.0% | 11.2% | +8.2 pts |
+| Falsified share of settled premises | 27.4% | 23.4% | −4.0 pts |
+| Needs changes | 94.0% | 87.5% | −6.5 pts |
+| Clean PROCEED | 3.0% | 11.5% | +8.5 pts |
 
-**What is solid:** Opus 5.5 examines ~11% more of each plan, and settling — already at its ceiling — moved to 99.5% of what is settleable. Falsifications per run did not change. Unlike 07-25, this transition did not move the error-catch rate, which is what a saturated detector predicts.
+**What is solid:** Opus 5.5 examines ~10% more of each plan, and settling — already at its ceiling — moved to 99.5% of what is settleable. Falsifications per run did not change. Unlike 07-25, this transition did not move the error-catch rate, which is what a saturated detector predicts.
 
 **What is not:** the needs-changes drop. Tested against the usual rivals:
 
 | Candidate cause | Test | Result |
 |---|---|---|
-| **Work mix** | Standardization: earlier window's per-project rates on the later window's mix | **Ruled out.** Mix explains −0.2 of the −7.8 pt change; the rest is within-project (−7 to −11 pts in each of the three projects with n ≥ 15). |
+| **Work mix** | Standardization: earlier window's per-project rates on the later window's mix | **Ruled out.** Mix explains −0.3 of the −6.5 pt change; the rest is within-project (−5 to −11 pts in each of the three projects with n ≥ 15). |
 | **Plan size** | Mean steps | **Ruled out — wrong direction.** Plans grew 7.1 → 7.5 steps, which predicts *more* changes, not fewer. |
 | **Skill definition** | `git log` on `/prospect`'s SKILL.md | **Ruled out.** One 2-line change in the window, on 09-11, unrelated to strictness. |
-| **Detection sensitivity** (last revision's confound) | Addressable share settled | **Ruled out.** 98.9% → 99.5% — flat. |
-| **Reasoning effort** | Verdict rate at matched effort | ⛔ **Not ruled out — and it is where the whole effect sits.** At `high` effort: Opus 5 92.7% (n=248), Opus 5.5 **93.3%** (n=60) — no change. The drop lives entirely in runs with effort `unrecorded`: 92.6% (Opus 5, n=408) → **84.9%** (Opus 5.5, n=324). |
+| **Detection sensitivity** (last revision's confound) | Addressable share settled | **Ruled out.** 99.0% → 99.5% — flat. |
+| **Reasoning effort** | Verdict rate at matched, **harness-recorded** effort | **Ruled out.** At `high`: Opus 5 93.5% (n=77) → Opus 5.5 88.9% (n=270). Putting Opus 5's per-effort rates on Opus 5.5's effort mix moves the rate only −0.2 pts; the other −4.1 is within effort. Counting every recorded value, self-reports included, gives the same answer (`high` 92.6% → 88.6%; −5.8 of −6.5 within effort). |
 
-⇒ **The verdict change is not a model effect at matched effort, and it is not a plan-quality signal.** One consistent reading is that the Opus 5.5 era ran more sessions at an effort level the gate could not record. That cannot be confirmed: **effort reads `unrecorded` on 64% of runs** (738 of 1,153). The model executing the gate does not see its own effort setting, so asking it to self-report fails. The value does exist in the session transcript, so a hook — not the model — should stamp it (see revision triggers).
+⛔ **This reverses the first draft of this revision**, which found the rate flat at matched effort (92.7% vs 93.3% at `high`) and the whole drop in `unrecorded` runs. Those values were self-reported by the model running the gate, which cannot see its own effort setting; on the logs that could be checked against the harness record, 24% of self-reports were wrong. v2.57.0 stamps effort from the runtime, and a backfill re-read older logs' effort from the transcript record of the write that created each one. How much of each window that reaches:
 
-**Signal strength: HIGH** for premises examined and falsifications per run; **the verdict movement is unattributed**, and that is a measurement gap in the schema, not a finding about the model.
+| Effort provenance | Opus 5 (n=565) | Opus 5.5 (n=375) |
+|---|---:|---:|
+| Harness-recorded (transcript stamp, or a self-report the transcript confirms) | 96 (17%) | 295 (79%) |
+| Self-reported, not checkable (no transcript survives) | 211 (37%) | 13 (3%) |
+| `unrecorded` | 254 (45%) | 67 (18%) |
+| `effort:` field absent | 4 (<1%) | 0 |
+| Mix of the harness-recorded runs | `high` 80% · `xhigh` 15% · `medium` 5% | `high` 92% · `xhigh` 7% · `medium` 1% |
+
+**Where the drop does sit — plans in which nothing was falsified:**
+
+| | Opus 5 | Opus 5.5 |
+|---|---:|---:|
+| Runs with ≥1 falsified premise → needs changes | 95.5% (n=381) | 98.3% (n=232) |
+| Runs with **zero** falsified premises → needs changes | **90.8%** (n=184) | **69.9%** (n=143) |
+| Same, harness-recorded `high` only | 95.2% (n=21) | 72.3% (n=94) |
+| Share of runs with zero falsified premises | 32.6% | 38.1% |
+
+⇒ **Effort does not explain the verdict change, and neither does detection.** When a premise is proven false, both models ask for changes almost every time. When nothing is false, Opus 5 still asked for changes on 91% of plans and Opus 5.5 on 70%. The shift is in how the verdict is assigned to an unfalsified plan. It is not evidence that the plans got better or worse; whether Opus 5.5's extra clean verdicts were right is a question for `/retrospect` (see revision triggers).
+
+⚠ **Bounds.** The per-effort cells are small: Opus 5 has 96 harness-recorded runs, and the matched-`high` difference is about 1.4 standard errors on its own (the pooled −6.5 pts is about 3.3). 45% of the Opus 5 window still reads `unrecorded` because the transcripts that would date it are gone — but those runs asked for changes at the same rate as its recorded runs (94.5% vs 93.5%), so they do not hide a different result. The zero-falsification split is consistent across effort provenance; it is an observation of model behaviour on this one corpus, not a controlled comparison.
+
+**Signal strength: HIGH** for premises examined and falsifications per run; **MEDIUM** for the verdict-assignment shift (it holds across projects and across effort provenance, but its matched-effort cells are small).
 
 ### 4. Failure-mode pattern recognition (pattern libraries)
 
@@ -395,21 +419,21 @@ Most-hit patterns:
 
 ### 5. Validation discipline
 
-**(a) Per-fix verdicts.** Of 848 retrospects, **836 (98.6%) record explicit per-fix verdicts** (✅/KEEP/REVERT/REVISE). Stable across five revisions (97% → 98% → 98.5% → 98.6%) and two model transitions — the structural measure it was last revision, and still the most stable number here.
+**(a) Per-fix verdicts.** Of 851 retrospects, **839 (98.6%) record explicit per-fix verdicts** (✅/KEEP/REVERT/REVISE). Stable across five revisions (97% → 98% → 98.5% → 98.6%) and two model transitions — the structural measure it was last revision, and still the most stable number here.
 
-**(b) Retrospect outcome distribution.** Of 818 retrospects carrying an `overall_outcome`:
+**(b) Retrospect outcome distribution.** Of 821 retrospects carrying an `overall_outcome`:
 
 | `overall_outcome` | Count | % |
 |---|---:|---:|
-| closed | 393 | 48.0% |
-| partial | 301 | 36.8% |
-| mixed | 105 | 12.8% |
+| closed | 394 | 48.0% |
+| partial | 302 | 36.8% |
+| mixed | 106 | 12.9% |
 | unresolved | 17 | 2.1% |
 | other (`validated`, `resolved`) | 2 | 0.2% |
 
-"closed" by month: **31% (May) → 66% → 49% → 39% → 46% → 47% (October)**. Same caution as before — a retrospect that verifies more finds more residual work. **Do not read it as a trend.**
+"closed" by month: **31% (May) → 66% → 49% → 39% → 46% → 46% (October)**. Same caution as before — a retrospect that verifies more finds more residual work. **Do not read it as a trend.**
 
-**(c) `/preflight` (new to this analysis).** The executed pre-completion checklist, the gate aimed at what finding #2 shows is the real residual. **277 logs since 2026-08-12.** Of the 162 carrying a machine-readable `verdict`, 158 are READY-family and 4 are NOT-READY. ⚠ **It is not yet measurable as a gate:** 115 logs (42%) carry no frontmatter verdict, and those that do use 18 distinct leading verdict tokens (`READY`, `READY-WITH-LIMITS`, `READY-WITH-STATED-LIMITATIONS`, …). A closed vocabulary is owed before its yield can be reported.
+**(c) `/preflight` (new to this analysis).** The executed pre-completion checklist, the gate aimed at what finding #2 shows is the real residual. **281 logs since 2026-08-12.** Of the 165 carrying a machine-readable `verdict`, 159 are READY-family, 4 are NOT-READY and 2 are PASS-with-a-qualifier. ⚠ **It is not yet measurable as a gate:** 116 logs (41%) carry no frontmatter verdict, and those that do use 18 distinct leading verdict tokens (`READY`, `READY-WITH-LIMITS`, `READY-WITH-STATED-LIMITATIONS`, …). A closed vocabulary is owed before its yield can be reported.
 
 **Signal strength: HIGH** for per-fix-verdict presence; the outcome series is not a trend; `/preflight` is unmeasured pending a schema.
 
@@ -441,10 +465,10 @@ No new controlled convergence data. **Signal strength: MEDIUM** — single data 
 
 ### Summary — what ARIA measurably improves
 
-1. **Catching false premises before execution.** 1,607 premises measured false across 1,990 `/prospect` runs — about one per run, steady for three months.
-2. **Settling what can be settled.** The gate settles ~99% of the premises a reasoning pass can settle; the unsettled remainder is 95% execution-gated.
+1. **Catching false premises before execution.** 1,640 premises measured false across 2,032 `/prospect` runs — about one per run, steady for three months.
+2. **Settling what can be settled.** The gate settles ~99% of the premises a reasoning pass can settle; the unsettled remainder is 94% execution-gated.
 3. **Catching work that did not actually ship.** 186 fixes believed shipped were absent from the bundle; 17 outcome claims invalidated outright.
-4. **Examining more of each plan as models improve.** Premises examined per run rose at both transitions, in adjacent windows: 3.49 (Opus 4.8) → 4.26 (Opus 5) → 4.82 (Opus 5.5). (Not monotonic over the whole corpus — May's smaller sample averaged 5.30.)
+4. **Examining more of each plan as models improve.** Premises examined per run rose at both transitions, in adjacent windows: 3.49 (Opus 4.8) → 4.37 (Opus 5) → 4.78 (Opus 5.5). (Not monotonic over the whole corpus — May's smaller sample averaged 5.27.)
 5. **Post-ship verification honesty.** 98.6% of retrospects carry explicit per-fix verdicts — stable across five revisions and two model transitions.
 6. **Failure-mode pattern recognition.** 831 canonical patterns across three libraries, 77% of them demonstrably fired, 6,336 recorded hits across 84% of gate runs.
 7. **Knowledge accumulation discipline.** Every backlog entry dispositioned by a human-ruled audit across 129 passes into a 998-file corpus.
@@ -458,7 +482,7 @@ No new controlled convergence data. **Signal strength: MEDIUM** — single data 
 4. Long-tail decision quality (months-out value uncomputable here)
 5. Counterfactual "would have been wrong" cases — narrowed but not closed by falsified premises
 
-**And one measurement limit, not a shortfall:** the **trend in underlying plan quality** is not measurable from this corpus. The obstacle has moved from detection sensitivity (now controlled) to unrecorded reasoning effort (finding #3). Nothing here indicates the plans or the gates got worse.
+**And one measurement limit, not a shortfall:** the **trend in underlying plan quality** is not measurable from this corpus. Detection sensitivity and reasoning effort are both controlled for the 2026-09-23 transition, and the verdict still moved — in how a plan with no falsified premise is judged (finding #3). Nothing here indicates the plans or the gates got worse.
 
 ---
 
@@ -497,9 +521,9 @@ With the fixed cost roughly doubled in model-delivered terms, token break-even m
 
 The token math captures only *direct context costs and savings*. It does not capture prevented re-ship cycles, corrected architectural claims, or failure-mode recognition.
 
-**The evidence is a count, and the count is steady.** 1,607 specific false premises caught before execution and 186 specific fixes caught as never-shipped. The rate — about one falsified premise per run — held through three months and a model change. Those are errors that would otherwise have surfaced during or after execution, at multiples of the cost.
+**The evidence is a count, and the count is steady.** 1,640 specific false premises caught before execution and 186 specific fixes caught as never-shipped. The rate — about one falsified premise per run — held through three months and a model change. Those are errors that would otherwise have surfaced during or after execution, at multiples of the cost.
 
-**The split sharpens what the gates are for.** The pre-mortem's remaining blind spot is not reasoning but *execution*: 95% of what it cannot settle needs something run, installed, observed or decided by a person. Better models made the reasoning half near-complete and left that half untouched. That is the case for the full chain — `/prospect` before, `/preflight` at the end, `/retrospect` after — rather than any one gate. A plan whose premises are all settled can still rest on one that only running it will test.
+**The split sharpens what the gates are for.** The pre-mortem's remaining blind spot is not reasoning but *execution*: 94% of what it cannot settle needs something run, installed, observed or decided by a person. Better models made the reasoning half near-complete and left that half untouched. That is the case for the full chain — `/prospect` before, `/preflight` at the end, `/retrospect` after — rather than any one gate. A plan whose premises are all settled can still rest on one that only running it will test.
 
 For workflows where decision quality matters more than token cost — most operationally applied AI coding work — the case for ARIA is stronger than the token-only math suggests, and strongest on the asymmetric-cost work where a plan's premises are most expensive to get wrong.
 
@@ -511,7 +535,7 @@ For workflows where decision quality matters more than token cost — most opera
 - **Not a controlled-study claim.** N=1 evidence base. No A/B comparison. No inter-developer variance data.
 - **Not a claim that anything got worse.** The needs-changes rate rose through August and fell after 2026-09-23; neither movement is a quality signal, for reasons stated in findings #2 and #3.
 - **Not a claim about the trend in underlying plan quality, in either direction.**
-- **Not a controlled model comparison.** Both transitions are observational before/after on one author's corpus. At matched effort the two Opus 5-series models produced the same verdict rate.
+- **Not a controlled model comparison.** Both transitions are observational before/after on one author's corpus. At matched, harness-recorded effort the two Opus 5-series models did *not* produce the same verdict rate: Opus 5.5 gave a clean PROCEED to more plans in which nothing was falsified. Whether those clean verdicts were right is not measured here.
 - **Not a claim that the structural/capability split is exact.** It is the gate's own classification, sample-audited at ~12 of 15 clearly correct; the conclusion survives that error rate, the exact figure does not need to.
 - **Not a claim that a falsified premise equals a prevented bug.** It equals a plan whose stated basis was wrong, corrected before execution.
 - **Not a "tokens-only" verdict.** Decision-quality benefits are real but not directly tokenizable.
@@ -519,13 +543,14 @@ For workflows where decision quality matters more than token cost — most opera
 
 ## Revision triggers — when to re-evaluate
 
-- ⭐ **The session model or reasoning-effort level changes.** Model is now recorded (`model:` since v2.48.0), and 2026-09-23 was read straight from the logs. **Effort is the gap:** `effort:` reads `unrecorded` on 64% of runs because the model running the gate cannot see its own effort setting, and finding #3's verdict movement is unattributable for exactly that reason. **Stamp effort from the harness, not the model** — the value is a top-level field in the session transcript, readable by a hook at gate-write time.
+- ⭐ **The session model or reasoning-effort level changes.** Model is recorded (`model:` since v2.48.0), and since v2.57.0 effort is stamped from the runtime rather than self-reported; older logs were backfilled from the transcript record of the write that created them. Of model-bearing prospect logs, 32% still read `unrecorded` or lack the field and 27% carry a self-report no surviving transcript can check, so **run any matched-effort comparison on harness-recorded rows only** — the self-reported values reversed finding #3 in this revision's first draft. Those shares only shrink as new runs accrue.
+- ⭐ **The verdict-assignment shift in finding #3.** Opus 5.5 gives a clean PROCEED to more plans in which nothing was falsified (needs-changes on those plans 91% → 70%). The test of whether that is better calibration or leniency is downstream: do clean-verdict plans later draw `/retrospect` findings (absent fixes, invalidated outcomes) at a higher rate than needs-changes plans? Not yet measured.
 - ⭐ **Settling is saturated.** With addressable-settled at ~99%, "share settled" can no longer show a model improving. Watch **premises examined per run** and **falsifications per run** instead. If falsifications per run ever drop while premises examined holds, that is the first candidate signal of better plans rather than better detection.
 - ⛔ **FIRED — the external-fetch hook now exceeds its timeout** (8–32 s scans on rare hosts vs a 5 s timeout; silent fail-open). Candidate fixes, unbuilt: bound the scan itself rather than checking the budget afterwards, exclude retained captures from the scan, or replace the scan with an index. Re-measure after any of them.
 - **The skill-discovery budget.** Live 19,756 B against 19,968 B is ~1.1% headroom; the next skill addition forces trim-or-raise.
 - **The always-on rules digest is now a real fixed cost** (~5,900 tokens per session, and per subagent by design). Re-measure its bytes every release; growth here is paid in every session and every delegated agent.
 - **`/preflight` needs a closed verdict vocabulary and a frontmatter verdict on every log** before its yield can be reported.
-- **Gate frontmatter consistency.** 4 of 1,153 split runs do not sum; outcome tallies over-count candidates by 1.1% in aggregate. Small, but a validator at write time would remove it.
+- **Gate frontmatter consistency.** 4 of 1,177 split runs do not sum; outcome tallies over-count candidates by 1.1% in aggregate; and `sourcing_pass:` is written in two syntaxes (indented block and inline `{ … }`), which every census must parse — skipping the inline form cost this revision's first draft 37 runs. Small, but a validator at write time would remove all three.
 - **Per-edit hook latency** did not grow this window when measured side by side — keep measuring it that way.
 - Your active project count drops below ~3, or audit cadence stretches beyond ~14 days.
 - A future Claude Code version ships a competing memory primitive, or Anthropic ships a category-aware MCP capability-probe API (ADR-015 anticipates this).
@@ -601,9 +626,17 @@ n = c = f = nm = cap = st = 0
 for p in glob.glob(f'{KB}/logs/prospect/*.md'):
     m = re.search(r'/(2026-\d\d-\d\d)', p)
     if not m or not (LO <= m.group(1) <= HI): continue
-    fm = open(p, encoding='utf-8', errors='replace').read().split('\n---', 1)[0]
+    t = open(p, encoding='utf-8', errors='replace').read()
+    if not t.startswith('---'): continue
+    fm = t[3:t.find('\n---', 3)]                        # first frontmatter block only
     if not re.search(r'^overall_verdict:', fm, re.M): continue
-    g = lambda k: int(x.group(1)) if (x := re.search(rf'^\s+{k}:\s*(\d+)', fm, re.M)) else 0
+    if (inl := re.search(r'^sourcing_pass:\s*\{(.*)\}', fm, re.M)):   # inline form
+        kv = {k.strip(): int(v) for k, v in (x.split(':', 1) for x in inl.group(1).split(',') if ':' in x)
+              if v.strip().isdigit()}
+        g = lambda k: kv.get(k, 0)
+    elif re.search(r'^sourcing_pass:\s*$', fm, re.M):  # indented block form
+        g = lambda k: int(x.group(1)) if (x := re.search(rf'^\s+{k}:\s*(\d+)', fm, re.M)) else 0
+    else: continue
     n += 1; c += g('candidates'); f += g('upgraded_falsified'); nm += g('no_movement')
     cap += g('no_movement_capability'); st += g('no_movement_structural')
 print(f"runs {n} | premises/run {c/n:.2f} | settled {100*(c-nm)/c:.1f}% "
@@ -612,7 +645,10 @@ PY
 
 # Model and effort mix — now a frontmatter query, no transcript archaeology needed
 grep -h '^model:' "$KB"/logs/prospect/*.md  | sort | uniq -c | sort -rn
-grep -h '^effort:' "$KB"/logs/prospect/*.md | sort | uniq -c | sort -rn
+grep -h '^effort:' "$KB"/logs/prospect/*.md | sed 's/ *#.*//' | sort | uniq -c | sort -rn
+# Effort provenance: '# from transcript …' or '# corrected from transcript …; was <old>' = harness.
+# No comment = a self-report from before v2.57.0 (or one the backfill found already matching).
+grep -h '^effort:' "$KB"/logs/prospect/*.md | grep -oE '# (corrected )?from transcript' | sort | uniq -c
 
 # Logs before v2.48.0 have no model field. Recover the model from transcript metadata while
 # the transcripts survive, and state the sampling bound — a truncated window makes an era's
@@ -623,9 +659,9 @@ grep -h '^effort:' "$KB"/logs/prospect/*.md | sort | uniq -c | sort -rn
 grep -h '^overall_verdict:' "$KB"/logs/prospect/*.md | sed 's/#.*//' | awk '{print $2}' | sort | uniq -c
 ```
 
-**Positive control for the yield script:** restricted to logs dated ≤ 2026-08-22, it must reproduce last revision's monthly settled shares (May 61.3%, June 64.9%, July 64.1%). It does, to the decimal.
+**Positive control for the yield script:** restricted to logs dated ≤ 2026-08-22 and with the inline form skipped (last revision's method), it must reproduce last revision's monthly settled shares (May 61.3%, June 64.9%, July 64.1%). It does, to the decimal. Parsing both forms moves June and July to 64.8% and 63.3%. Over the whole corpus the script, the plugin's `usage-metrics.sh` and an independent census agree exactly: 2,032 runs, 8,498 candidates, 1,640 falsified, 49 capability-limited, 767 structural.
 
-**Attributing a verdict change.** In order: (1) adjacent non-overlapping windows, never a sliding split date — sliding the boundary changes both buckets, so a step reads as a drift; (2) a standardization decomposition for work mix — earlier per-project rates on the later mix; (3) **the verdict rate at matched effort**. Step 3 is the one that decided finding #3.
+**Attributing a verdict change.** In order: (1) adjacent non-overlapping windows, never a sliding split date — sliding the boundary changes both buckets, so a step reads as a drift; (2) a standardization decomposition for work mix — earlier per-project rates on the later mix; (3) **the verdict rate at matched effort, on harness-recorded effort only** — self-reported effort reversed finding #3's conclusion in this revision's first draft; (4) the verdict rate split by whether the run falsified anything. Step 4 located finding #3.
 
 **Retrospect sourcing pass is NESTED.** Two sub-blocks (`bundle_marker`, `outcome`) at 4-space indent with different key names (`upgraded_verified` / `upgraded_not_in_bundle` vs `upgraded_validated` / `upgraded_partial` / `upgraded_invalidated`). They share `candidates` and `no_movement`, so a flat sum silently merges them.
 
