@@ -63,10 +63,6 @@ ranked() {
     awk -F ' — ' '{print $1}' "$KT_MATCH_FILES_TMP" | tr '\n' ' ' | sed 's/ $//'
   fi
 }
-# km1 QUERY — one match with KT_SURFACE_MIN_COOCCUR=1 (2.60.0). Used only by arms that test the
-# RANK KEYS on multi-tag queries whose files each carry one tag; eligibility has its own repro
-# (surfacing-eligibility.sh), and the lone-tag "stays silent" checks keep the default.
-km1() { KT_SURFACE_MIN_COOCCUR=1; export KT_SURFACE_MIN_COOCCUR; kt_index_match "$@"; _km1_rc=$?; unset KT_SURFACE_MIN_COOCCUR; return $_km1_rc; }
 
 S=projects/proj-b/deposits.md
 L1=logs/retrospect/2026-10-01-proj-b-crew-review.md
@@ -119,7 +115,7 @@ else bad "authored_before_logs" "A1 $pA1, A2 $pA2, L1 $pL1 (want A1,A2 before L1
 # task words (its description says "payments"); every other candidate ties on
 # keys 1-4, so the webhooks files (2 in that section) beat the payments files
 # (7) even though every payments line precedes them in index order.
-km1 "check webhooks and payments"
+kt_index_match "check webhooks and payments"
 got=$(ranked)
 want="projects/proj-c/billing-1.md projects/proj-a/hooks.md references/webhook-basics.md projects/proj-c/billing-2.md projects/proj-c/billing-3.md"
 [ "$got" = "$want" ] && ok "rarest_tag_breaks_tie" || bad "rarest_tag_breaks_tie" "got '$got' want '$want'"
@@ -154,7 +150,7 @@ kt_index_match "site-1 skylights"
 a_tags=$KT_MATCH_TAGS; a_got=$(ranked); kt_match_cleanup
 kt_index_match "site-2 skylights"
 b_tags=$KT_MATCH_TAGS; kt_match_cleanup
-km1 "threejs scene for webhooks"
+kt_index_match "threejs scene for webhooks"
 c_tags=$KT_MATCH_TAGS; c_got=$(ranked); kt_match_cleanup
 c_want="references/three-js-scenes.md projects/proj-a/hooks.md references/webhook-basics.md"
 if [ "$a_tags" = "proj-b" ] && [ "$b_tags" = "proj-b" ] && [ "$a_got" = "$S $A1 $A2 $L1 $L2" ] \
@@ -188,7 +184,7 @@ KT_PROJECTS_LIST=$_saved
 KT_PROJECTS_ENABLED=false
 kt_index_match "look at proj-b"
 d1_count=$KT_MATCH_COUNT; kt_match_cleanup
-km1 "proj-b payments"
+kt_index_match "proj-b payments"
 d2_tags=$KT_MATCH_TAGS; d2_got=$(ranked); kt_match_cleanup
 KT_PROJECTS_ENABLED=true
 d2_want="$S projects/proj-c/billing-1.md $L2 $A1 $A2"
@@ -286,7 +282,7 @@ kt_index_match "gadgets and webhooks"; c2_before=$KT_MATCH_COUNT; kt_match_clean
 c2_head1=""; [ -f "$c2_file" ] && IFS= read -r c2_head1 < "$c2_file"
 awk '/^## Other Tags/ { print "### gadgets"; print "- references/gadget-guide.md — Gadget guide"; print "" } { print }' \
   "$FIX/index.md" > "$KF/index.md"
-km1 "gadgets and webhooks"; c2_tags=$KT_MATCH_TAGS; c2_got=$(ranked); kt_match_cleanup
+kt_index_match "gadgets and webhooks"; c2_tags=$KT_MATCH_TAGS; c2_got=$(ranked); kt_match_cleanup
 c2_head2=""; [ -f "$c2_file" ] && IFS= read -r c2_head2 < "$c2_file"
 KT_KNOWLEDGE_FOLDER=$_saved_kf; use_base "$_saved_cd"
 c2_want="references/gadget-guide.md projects/proj-a/hooks.md references/webhook-basics.md"
@@ -308,7 +304,7 @@ else
   C3="$SCRATCH/cache-ro"; mkdir -p "$C3"; chmod 555 "$C3"
   use_base "$C3"
   kt_index_match "$MAINQ"; c3_rc=$?; c3_main=$(ranked); kt_match_cleanup
-  km1 "check webhooks and payments"; c3_rc2=$?; c3_rar=$(ranked); kt_match_cleanup
+  kt_index_match "check webhooks and payments"; c3_rc2=$?; c3_rar=$(ranked); kt_match_cleanup
   c3_files_ro=$(find "$C3" -type f | wc -l | tr -d ' ')
   chmod 755 "$C3"; kt_state_resolve     # the next hook run resolves again
   kt_index_match "$MAINQ"; kt_match_cleanup
@@ -441,8 +437,8 @@ _saved_kf=$KT_KNOWLEDGE_FOLDER; _saved_pl=$KT_PROJECTS_LIST
 # mask it.
 _kt_index_cache_select_awk() { return 1; }
 KT_KNOWLEDGE_FOLDER="$KFM"; use_base "$SCRATCH/cache-many"
-km1 "$mq_all"; m_all_n=$KT_MATCH_COUNT; m_all_t=$(printf '%s' "$KT_MATCH_TAGS" | wc -w | tr -d ' '); m_all=$(ranked); kt_match_cleanup
-km1 "$mq_odd"; m_odd_n=$KT_MATCH_COUNT; m_odd=$(ranked); kt_match_cleanup
+kt_index_match "$mq_all"; m_all_n=$KT_MATCH_COUNT; m_all_t=$(printf '%s' "$KT_MATCH_TAGS" | wc -w | tr -d ' '); m_all=$(ranked); kt_match_cleanup
+kt_index_match "$mq_odd"; m_odd_n=$KT_MATCH_COUNT; m_odd=$(ranked); kt_match_cleanup
 KT_PROJECTS_LIST="$mp_list"
 kt_index_match "$mq_proj"; m_proj_n=$KT_MATCH_COUNT; m_proj_t=$(printf '%s' "$KT_MATCH_TAGS" | wc -w | tr -d ' '); m_proj=$(ranked); kt_match_cleanup
 KT_KNOWLEDGE_FOLDER=$_saved_kf; KT_PROJECTS_LIST=$_saved_pl; use_base "$_saved_cd"
@@ -504,9 +500,9 @@ KFR="$SCRATCH/kfr"; mkdir -p "$KFR"
   for i in 1 2 3 4 5 6 7 8; do printf -- '- references/beta-%d.md — Filler %d\n' "$i" "$i"; done
 } > "$KFR/index.md"
 _saved_kf=$KT_KNOWLEDGE_FOLDER; KT_KNOWLEDGE_FOLDER="$KFR"; use_base "$SCRATCH/cache-rar"
-km1 "alpha beta gamma delta"; r_got=$(ranked); kt_match_cleanup
+kt_index_match "alpha beta gamma delta"; r_got=$(ranked); kt_match_cleanup
 _kt_index_cache_select_sed() { return 1; }
-km1 "alpha beta gamma delta"; r_fb=$(ranked); kt_match_cleanup
+kt_index_match "alpha beta gamma delta"; r_fb=$(ranked); kt_match_cleanup
 unset -f _kt_index_cache_select_sed
 eval "$(sed -n '/^_kt_index_cache_select_sed() {/,/^}/p' "$LIB")"
 KT_KNOWLEDGE_FOLDER=$_saved_kf; use_base "$_saved_cd"
@@ -522,13 +518,13 @@ else bad "rarest_tag_is_min_not_max" "got '$r_got' want '$r_want' (fallback path
 # groups (payments, webhooks) are not adjacent, so the cut drops one.
 C6="$SCRATCH/cache-trunc"; mkdir -p "$C6"
 use_base "$C6"
-km1 "check webhooks and payments"; t_clean=$(ranked); kt_match_cleanup
+kt_index_match "check webhooks and payments"; t_clean=$(ranked); kt_match_cleanup
 T6="$SCRATCH/truncate-once"; : > "$T6"
 eval "$(sed -n '/^_kt_index_cache_plan() {/,/^}/p' "$LIB" | sed '1s/^_kt_index_cache_plan()/_kt_orig_plan()/')"
 _kt_index_cache_plan() {
   if [ -f "$T6" ]; then rm -f "$T6"; _kt_orig_plan | head -3; else _kt_orig_plan; fi
 }
-km1 "check webhooks and payments"; t_got=$(ranked); kt_match_cleanup
+kt_index_match "check webhooks and payments"; t_got=$(ranked); kt_match_cleanup
 t_fired=no; [ ! -f "$T6" ] && t_fired=yes
 eval "$(sed -n '/^_kt_index_cache_plan() {/,/^}/p' "$LIB")"
 use_base "$_saved_cd"
@@ -617,7 +613,7 @@ hostile_script() { # $1 shape (old|new) → script file on stdout
 hostile_run() { # $1 shape → sets h_marker (yes|no) and h_tags (first output line)
   rm -f "$MK1" "$MK2"
   hostile_script "$1" > "$SCRATCH/hostile-$1.sh"
-  h_tags=$(HOME="$HH" KT_CONFIG= KT_KNOWLEDGE_FOLDER= KT_SURFACE_MIN_COOCCUR=1 sh "$SCRATCH/hostile-$1.sh" </dev/null 2>/dev/null | head -1)
+  h_tags=$(HOME="$HH" KT_CONFIG= KT_KNOWLEDGE_FOLDER= sh "$SCRATCH/hostile-$1.sh" </dev/null 2>/dev/null | head -1)
   h_marker=no; { [ -e "$MK1" ] || [ -e "$MK2" ]; } && h_marker=yes
   rm -f "$MK1" "$MK2"
 }

@@ -576,12 +576,6 @@ def test_user_prompt_submit_surfaces_index_matches_as_codex_context() -> None:
 
 SURFACING_FIXTURE = PORT_ROOT.parent / "tests" / "repros" / "fixtures" / "surfacing" / "index.md"
 
-# 2.60.0 spec A D2: a file is eligible only with 2+ matched tags, a ticket tag or a project tag. The
-# Codex tests below exercise hook ROBUSTNESS on this shared fixture, whose prompts match tags on
-# different files; they run at MIN=1 so they keep testing what they were written for. Eligibility
-# itself is tested in tests/repros/surfacing-eligibility.sh against the byte-identical lib.
-os.environ["KT_SURFACE_MIN_COOCCUR"] = "1"
-
 
 def _surfacing_setup(root: Path) -> Path:
     knowledge = root / "knowledge"
