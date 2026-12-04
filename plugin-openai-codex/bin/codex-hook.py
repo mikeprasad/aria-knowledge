@@ -705,7 +705,8 @@ def user_prompt_submit(raw: str, data: dict[str, Any]) -> None:
         if active:
             messages.append(
                 f"ARIA ACTIVE — {len(files)} knowledge file(s) match this prompt (tags: {' '.join(tags)}). "
-                f"Read each, then summarize what loaded in 1-2 sentences before proceeding. Files: {file_list}. "
+                "Read any that bear on this task, and say in one line which you used and why — or that none applied. "
+                f"Files: {file_list}. "
                 "(Recorded to session ledger - won't re-surface.)"
             )
         else:

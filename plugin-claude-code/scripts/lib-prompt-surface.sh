@@ -179,6 +179,12 @@ kt_ps_strip_pasted() {
   ' 2>/dev/null
 }
 
+# kt_ps_pointer_desc — stdin → its first 120 characters, no trailing newline (2.60.0 spec A D3).
+# jq counts characters, so a multi-byte character is never split.
+kt_ps_pointer_desc() {
+  jq -jRs '.[0:120]' 2>/dev/null
+}
+
 # --- config, via the config.sh-filled cache ----------------------------------------
 # KT_CONFIG names the config file. The adapter sets it to its port's config.sh default
 # when the user has not (the same expression as config.sh's first assignment), so the
@@ -314,7 +320,15 @@ kt_ps_surface() {
   while IFS= read -r _kt_ps_line || [ -n "$_kt_ps_line" ]; do
     _kt_ps_rel=${_kt_ps_line%% — *}
     if ! _kt_ps_plain_rel "$_kt_ps_rel"; then _kt_ps_dropped=1; continue; fi
-    _kt_ps_try="$_kt_ps_list$_kt_ps_nl- $KT_KNOWLEDGE_FOLDER/$_kt_ps_rel"
+    # 2.60.0 (spec A D3): the index description travels with the path, so the model can judge a
+    # file without opening it. The ledger still records the path alone (_kt_ps_pend below).
+    _kt_ps_desc=""
+    case $_kt_ps_line in *" — "*) _kt_ps_desc=$(printf '%s' "${_kt_ps_line#* — }" | kt_ps_pointer_desc) ;; esac
+    if [ -n "$_kt_ps_desc" ]; then
+      _kt_ps_try="$_kt_ps_list$_kt_ps_nl- $KT_KNOWLEDGE_FOLDER/$_kt_ps_rel — $_kt_ps_desc"
+    else
+      _kt_ps_try="$_kt_ps_list$_kt_ps_nl- $KT_KNOWLEDGE_FOLDER/$_kt_ps_rel"
+    fi
     if [ "${#_kt_ps_try}" -gt 9000 ]; then break; fi
     _kt_ps_list=$_kt_ps_try; _kt_ps_n=$((_kt_ps_n + 1))
     _kt_ps_pend="$_kt_ps_pend$_kt_ps_rel$_kt_ps_nl"
@@ -326,7 +340,7 @@ kt_ps_surface() {
     return 0
   fi
 
-  _kt_ps_out="ARIA ACTIVE — ${_kt_ps_n} knowledge file(s) for this task (tags: ${KT_MATCH_TAGS}). Read them before answering and say in one line which you used and why:${_kt_ps_list}"
+  _kt_ps_out="ARIA ACTIVE — ${_kt_ps_n} knowledge file(s) for this task (tags: ${KT_MATCH_TAGS}). Read any that bear on this task, and say in one line which you used and why — or that none applied:${_kt_ps_list}"
   if ! printf '%s\n' "$_kt_ps_out" 2>/dev/null; then _kt_ps_fail write; return 0; fi
   KT_PS_TEXT=$_kt_ps_out
   KT_PS_PENDING=${_kt_ps_pend%"$_kt_ps_nl"}

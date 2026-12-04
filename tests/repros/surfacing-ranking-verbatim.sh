@@ -367,7 +367,7 @@ else bad "emitter control: the canonical directive names {knowledge_folder} once
 # Every hooked runtime now ranks in code (Codex prompt hook, Cursor beforeSubmitPrompt+postToolUse,
 # Antigravity PreInvocation), so its injection is the only source and each emitter names its hook.
 # No port names CLAUDE_CODE_SESSION_ID, which none of them sets.
-PD_HEAD="ARIA ACTIVE CONTEXT — Unasked, read each task's knowledge files before answering; say in one line which you used and why. Source: "
+PD_HEAD="ARIA ACTIVE CONTEXT — Unasked, read the task's relevant knowledge files before answering; say in one line which you used and why. Source: "
 PD_TAIL=" Skip files already read this session."
 port_directive() { # $1 = port → the exact directive that emitter must send
   case "$1" in
