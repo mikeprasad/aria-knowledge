@@ -34,7 +34,8 @@
 #     an error, never as nofire. Callers that only read KT_MATCH_COUNT are
 #     unaffected.
 #   - Caller MUST invoke kt_match_cleanup to remove the temp file when done.
-#   - Fires on ≥2 matched tags OR ≥1 matched project tag; caps emission at
+#   - Fires on ≥1 matched tag; a file is eligible with ≥2 matched tags, a matched
+#     ticket-style tag, or a matched project tag (2.60.0); caps emission at
 #     5 files ranked project-first (order below, at the sort). Changing these
 #     is a deliberate cross-cutting policy change, not a per-caller knob.
 #
@@ -165,7 +166,7 @@ _kt_index_cache_build() {
 # ∪ projects_list tags; an alias token is replaced by its canonical tag before
 # matching, unless the token is itself a tag. Prints exactly one of:
 #   @stale    line 1 is not $_kt_head, or the header ends before @end
-#   @nofire   the match does not fire (>=2 matched tags, OR >=1 matched project tag)
+#   @nofire   the match does not fire (no tag matched; 2.60.0 — eligibility is the rank step's)
 #   @fire, then the matched tags (vocabulary order) on one line, then a sed
 #       script, ONE COMMAND PER LINE: the line ranges of the groups carrying
 #       them (each matched tag's group, and for a matched project tag the group
@@ -211,7 +212,8 @@ _kt_index_cache_plan() {
       out = ""; nm = 0; npm = 0; script = ""; last = 0; ca = 0
       for (i = 1; i <= nv; i++) { t = vorder[i]; if (t in matched) { out = out " " t; nm++; if (t in isproj) npm++; rng(ta[t], tb[t]) } }
       for (i = 1; i <= npo; i++) { t = porder[i]; if ((t in matched) && !(t in hassec)) { out = out " " t; nm++; npm++ } }
-      if (nm < 2 && npm < 1) { print "@nofire"; exit }
+      # 2.60.0 (spec A D2): fire on any matched tag; the rank step decides which FILES are eligible.
+      if (nm < 1) { print "@nofire"; exit }
       # Dir groups in file order, so ranges stay ascending and can merge.
       for (i = 1; i <= nd; i++) { d = dorder[i]; if ((d in matched) && (d in isproj)) rng(da[d], db[d]) }
       flush()
@@ -244,6 +246,10 @@ _kt_index_cache_rank() {
         c = index(PL[i], ":"); if (!c) continue
         t = tolower(trim(substr(PL[i], 1, c - 1))); if (t != "") isproj[t] = 1
       }
+      # 2.60.0 (spec A D2): minimum co-occurring matched tags for a file to be eligible.
+      minc = ENVIRON["KT_SURFACE_MIN_COOCCUR"]
+      if (minc !~ /^[1-9][0-9]*$/) minc = 2
+      minc += 0
     }
     NR == 1 { if ($0 != ENVIRON["_KT_HEAD"]) { stale = 1; exit }; next }
     {
@@ -267,6 +273,11 @@ _kt_index_cache_rank() {
           if (k5 == 0 || cnt[t] < k5) k5 = cnt[t]
         }
         if (!k2) continue
+        # 2.60.0 (spec A D2): eligible only with a matched project tag, >= minc matched tags, or a
+        # matched ticket-style tag (letters, hyphen, 3+ digits). One generic tag is not evidence.
+        hasid = 0
+        for (i = 1; i <= k2; i++) if (cs[i] ~ /^[a-z][a-z]+-[0-9][0-9][0-9]+$/) hasid = 1
+        if (!k1 && k2 < minc && !hasid) continue
         # Key 3: distinct description tokens that are task words, by set lookup
         # (task words are deduped, so this equals counting the task words found).
         x = tolower(cdesc[p]); gsub(/[^a-z0-9]+/, " ", x)
