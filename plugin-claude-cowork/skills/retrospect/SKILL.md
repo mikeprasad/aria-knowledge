@@ -577,6 +577,7 @@ After Step 4 produces the report, write outputs to the configured destinations:
   fixes_count: <N>
   model: <model executing this gate, e.g. claude-opus-5 — or `unrecorded` if unknown>
   effort: unrecorded   # always — Cowork has no Bash; the effort level is not readable here
+  aria_version: unrecorded   # always — Cowork has no Bash; the plugin version is not readable here
   sourcing_pass:
     bundle_marker:
       candidates: <N>
@@ -599,6 +600,8 @@ After Step 4 produces the report, write outputs to the configured destinations:
   tags: [retrospect, <scope>, <project-tag-if-detected>, <pattern-tag-if-applicable>]
   ---
   ```
+
+  **`aria_version:` is always `unrecorded` here.** Cowork has no Bash, so the plugin version cannot be read. Write `unrecorded`, never a guess; a later analysis then knows the version is unknown rather than wrong.
 
   **`effort:` is always `unrecorded` here.** Cowork has no Bash; the effort level is not readable here, and you cannot see your own effort setting (self-reported values disagreed with the harness record on 24% of 140 matched logs). Write `unrecorded`, never a guess.
 

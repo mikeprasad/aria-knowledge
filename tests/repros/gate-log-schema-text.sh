@@ -30,6 +30,13 @@ for f in prospect retrospect preflight; do
     && ok "$f reads aria_version from the plugin manifest" || bad "$f reads aria_version from the plugin manifest" "command absent"
 done
 
+AG="$ROOT/plugin-antigravity/skills"
+for f in prospect retrospect preflight; do
+  if grep -qF '"${CLAUDE_PLUGIN_ROOT}/version.txt"' "$AG/$f/SKILL.md" && ! grep -qF '.claude-plugin/plugin.json' "$AG/$f/SKILL.md"; then
+    ok "antigravity $f reads aria_version from version.txt"
+  else bad "antigravity $f reads aria_version from version.txt" "build.sh patch missing"; fi
+done
+
 [ -n "$F" ] && ok "preflight has a frontmatter template" || bad "preflight has a frontmatter template" "none"
 for k in type date scope target model effort aria_version checks verdict limits patterns_hit tags; do
   has_key "$F" "$k" || { bad "preflight template has $k" "missing"; continue; }

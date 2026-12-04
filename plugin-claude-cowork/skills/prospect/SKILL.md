@@ -588,6 +588,7 @@ After Step 4 produces the report, write outputs to the configured destinations:
   steps_count: <N>
   model: <model executing this gate, e.g. claude-opus-5 — or `unrecorded` if unknown>
   effort: unrecorded   # always — Cowork has no Bash; the effort level is not readable here
+  aria_version: unrecorded   # always — Cowork has no Bash; the plugin version is not readable here
   sourcing_pass:
     candidates: <N>
     upgraded_validated: <N>
@@ -597,10 +598,15 @@ After Step 4 produces the report, write outputs to the configured destinations:
     no_movement_structural: <N>       # 🚫 needs execution / install / live data / a named human
   patterns_hit: [<pattern-name-1>, <pattern-name-2>]   # from §4.4; empty list if none
   overall_verdict: <PROCEED | PROCEED-WITH-CHANGES | HOLD | KILL>   # from §4.8
+  changes: [<one code per change the verdict requires: falsified-premise | weak-check | missing-work | wrong-target | stale-source | scope | order | other>]   # [] for PROCEED
   related: [<paths to overlapping prior runs — see below>]
   tags: [prospect, <scope>, <project-tag-if-detected>, <pattern-tag-if-applicable>]
   ---
   ```
+
+  **`aria_version:` is always `unrecorded` here.** Cowork has no Bash, so the plugin version cannot be read. Write `unrecorded`, never a guess; a later analysis then knows the version is unknown rather than wrong.
+
+  **`changes:` names why the plan was sent back** — one code per change the verdict requires, repeats allowed, from this closed set: `falsified-premise` (a premise measured false) · `weak-check` (a test, guard or probe that cannot fail, or cannot see the defect it is for) · `missing-work` (a needed step, consumer, call site or case is absent) · `wrong-target` (a step acts on the wrong file, symbol, unit or environment) · `stale-source` (the plan relied on an out-of-date doc, memory, handoff or version) · `scope` (it should shrink, split or defer) · `order` (sequencing or dependency is wrong) · `other` (the report says what). `PROCEED` ⇒ `changes: []`; `PROCEED-WITH-CHANGES` ⇒ at least one code; `HOLD`/`KILL` ⇒ the codes for what blocks. Each decisive question is one candidate; the three outcomes sum to `candidates`.
 
   **`effort:` is always `unrecorded` here.** Cowork has no Bash; the effort level is not readable here, and you cannot see your own effort setting (self-reported values disagreed with the harness record on 24% of 140 matched logs). Write `unrecorded`, never a guess.
 

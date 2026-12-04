@@ -597,6 +597,7 @@ After Step 4 produces the report, write outputs to the configured destinations:
   steps_count: <N>
   model: <model executing this gate, e.g. claude-opus-5 — or `unrecorded` if unknown>
   effort: <output of printf '%s\n' "${CLAUDE_EFFORT:-unrecorded}" — run it, copy verbatim; never infer or guess>
+  aria_version: <output of the version command below — run it, copy verbatim>
   sourcing_pass:
     candidates: <N>
     upgraded_validated: <N>
@@ -606,10 +607,15 @@ After Step 4 produces the report, write outputs to the configured destinations:
     no_movement_structural: <N>       # 🚫 needs execution / install / live data / a named human
   patterns_hit: [<pattern-name-1>, <pattern-name-2>]   # from §4.4; empty list if none
   overall_verdict: <PROCEED | PROCEED-WITH-CHANGES | HOLD | KILL>   # from §4.8
+  changes: [<one code per change the verdict requires: falsified-premise | weak-check | missing-work | wrong-target | stale-source | scope | order | other>]   # [] for PROCEED
   related: [<paths to overlapping prior runs — see below>]
   tags: [prospect, <scope>, <project-tag-if-detected>, <pattern-tag-if-applicable>]
   ---
   ```
+
+  **`aria_version:` is read, never typed.** Run `head -1 "${CLAUDE_PLUGIN_ROOT}/version.txt"` and copy the output verbatim; record `unrecorded` if it prints nothing. It is what lets a later analysis tell which plugin version ran a gate.
+
+  **`changes:` names why the plan was sent back** — one code per change the verdict requires, repeats allowed, from this closed set: `falsified-premise` (a premise measured false) · `weak-check` (a test, guard or probe that cannot fail, or cannot see the defect it is for) · `missing-work` (a needed step, consumer, call site or case is absent) · `wrong-target` (a step acts on the wrong file, symbol, unit or environment) · `stale-source` (the plan relied on an out-of-date doc, memory, handoff or version) · `scope` (it should shrink, split or defer) · `order` (sequencing or dependency is wrong) · `other` (the report says what). `PROCEED` ⇒ `changes: []`; `PROCEED-WITH-CHANGES` ⇒ at least one code; `HOLD`/`KILL` ⇒ the codes for what blocks. Each decisive question is one candidate; the three outcomes sum to `candidates`.
 
   **`effort:` is read, never inferred.** Run `printf '%s\n' "${CLAUDE_EFFORT:-unrecorded}"` in Bash and copy the output verbatim. Where the runtime sets `$CLAUDE_EFFORT` (Claude Code does, in each Bash subprocess, to the effort level in effect when it starts; a subagent sees its own level), that output is the recorded level; where it is unset the command prints `unrecorded` — record that rather than a guess. You cannot see your own effort setting (self-reported values disagreed with the harness record on 24% of 140 matched logs).
 

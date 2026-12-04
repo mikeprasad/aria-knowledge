@@ -185,6 +185,13 @@ END {
   for (e in ge) print "GATE_EFFORT " e, ge[e]
 }' | LC_ALL=C sort
 
+# --- Gate-log schema issues, change reasons, preflight verdicts (2.60.0; report-only) ---
+if command -v python3 >/dev/null 2>&1; then
+  python3 -I "$DIR/check-gate-logs.py" "$KF" 2>/dev/null || echo "GATE_LOG_ISSUE unavailable 1"
+else
+  echo "GATE_LOG_ISSUE unavailable 1"
+fi
+
 # --- Corpus: per-content-dir .md counts (exclude README.md) ---
 corpus_total=0
 for d in $KT_CONTENT_DIRS; do

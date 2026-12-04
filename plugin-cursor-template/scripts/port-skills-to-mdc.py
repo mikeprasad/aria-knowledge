@@ -232,6 +232,11 @@ def adapt_cursor(text: str) -> str:
     text = strip_runtime_gate(text)
     replacements = [
         ("~/.claude/aria-knowledge.local.md", ".cursor/aria-knowledge.local.md"),
+        # 2.60.0: the gate skills read aria_version from a manifest this port does not ship.
+        (
+            """sed -n 's/^ *"version": *"\\([^"]*\\)".*/\\1/p' "${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json" | head -1""",
+            'head -1 "scripts/aria/VERSION"',
+        ),
         (
             "${CLAUDE_PLUGIN_ROOT}/template/intake/intake-doc.md",
             "knowledge/intake/docs/_TEMPLATE.md (or inline structure from Step D3 below if missing)",
