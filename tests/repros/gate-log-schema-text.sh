@@ -47,5 +47,18 @@ case "$VL" in *READY*READY-WITH-LIMITS*NOT-READY*) ok "preflight verdict is the 
 OUTV=$(grep -E '^VERDICT: ' "$SK/preflight/SKILL.md" | head -1 | sed 's/^VERDICT: \([A-Z-]*\).*/\1/')
 case "$OUTV" in READY|READY-WITH-LIMITS|NOT-READY) ok "preflight Output example uses a closed token" ;; *) bad "preflight Output example uses a closed token" "[$OUTV]" ;; esac
 
+# 2.60.0 spec C (D2, D3): Step 2 loads the generated core; novel canonical patterns go to candidates.
+for f in prospect retrospect; do
+  S2=$(awk '/^## Step 2:/{f=1} /^## Step 3/{f=0} f' "$SK/$f/SKILL.md")
+  WB=$(awk '/^### Pattern library write-backs/{f=1} /^### /&&!/write-backs/{f=0} f' "$SK/$f/SKILL.md")
+  for needle in 'pattern-library.py" "<knowledge_folder>" core --if-stale' 'rules/pattern-core.md' 'rules/pattern-candidates.md' \
+      'Pattern libraries: core <n> loaded; canonical + candidates searched by heading for: <words>.' 'If the script is unavailable'; do
+    case "$S2" in *"$needle"*) ok "$f Step 2: $needle" ;; *) bad "$f Step 2: $needle" "absent" ;; esac
+  done
+  for needle in 'rules/pattern-candidates.md' 'destination:' 'pattern-library.py" "<knowledge_folder>" promote'; do
+    case "$WB" in *"$needle"*) ok "$f write-backs: $needle" ;; *) bad "$f write-backs: $needle" "absent" ;; esac
+  done
+done
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
