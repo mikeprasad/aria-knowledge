@@ -1,6 +1,6 @@
 # 2.60.0 spec B — gate logs record why a plan was sent back, and `/preflight` gets a schema
 
-**Status:** spec, awaiting `/prospect`. **Target:** canonical 2.60.0 (with specs A and C). **Base:** `origin/main` `633e2ce` (v2.59.2 + docs).
+**Status:** spec, `/prospect` 2026-12-04 = PROCEED-WITH-CHANGES; amendments B1–B4 applied (log: `knowledge/logs/prospect/2026-12-04-file-aria-2600-gate-log-schema-spec.md`). **Target:** canonical 2.60.0 (with specs A and C). **Base:** `origin/main` `633e2ce` (v2.59.2 + docs).
 
 **Source.** `docs/value-analysis.md` (2026-12-04 revision):
 
@@ -31,7 +31,7 @@ No build step waits on an open row.
   `order` (sequencing or dependency is wrong) ·
   `other` (anything else; the report body says what).
   Derived from the measured zero-falsified sample in the value analysis (mutation set missing a member → `weak-check`; unimported symbol → `wrong-target`; framework version from a stale doc → `stale-source`; unpinned seed salt → `missing-work`).
-- [DECISION] D3 — every gate log written by 2.60.0+ records `aria_version:`, read from the plugin manifest by a command, never typed: `sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json" | head -1`, recording `unrecorded` if empty. Applies to `/prospect`, `/retrospect` and `/preflight` (retrospect gets only this field; its other frontmatter is unchanged).
+- [DECISION] D3 — every gate log written by 2.60.0+ records `aria_version:`, read by a command, never typed, and recorded verbatim with any port suffix (B1). Sources: Claude Code `sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json" | head -1`; Codex the same `sed` on its `.codex-plugin/plugin.json`; Antigravity `version.txt`; Cursor `scripts/aria/VERSION`; Cowork (no shell) `unrecorded`. An empty result is recorded as `unrecorded`. Applies to `/prospect`, `/retrospect` and `/preflight` (retrospect gets only this field; its other frontmatter is unchanged).
 - [DECISION] D4 — `/preflight` frontmatter (new):
 
   ```yaml
@@ -53,8 +53,8 @@ No build step waits on an open row.
 
   Verdict rule (matches the skill's existing Output section): any `INVALID` ⇒ `NOT-READY`. Any `FAIL` ⇒ `NOT-READY`, or `READY-WITH-LIMITS` when the limitation is stated in `limits`. Otherwise `READY`. The body's `VERDICT:` line uses the same token.
 - [DECISION] D5 — a new read-only checker, `scripts/check-gate-logs.py`, run by `usage-metrics.sh` and so reported by `/audit usage`. Report-only: it emits counts and paths, never edits a log, always exits 0 when invoked from `usage-metrics.sh`. Checks:
-  - all logs: `sourcing_pass:` in block form (inline form flagged, not failed); `no_movement == no_movement_capability + no_movement_structural` where the split is present; `upgraded_validated + upgraded_falsified + no_movement == candidates`.
-  - logs with `aria_version` ≥ 2.60.0 (older logs are grandfathered, never flagged for missing new fields): prospect `changes:` present, every code in D2; `PROCEED` ⇒ `changes` empty; `PROCEED-WITH-CHANGES` ⇒ non-empty; preflight fields per D4 and the D4 verdict rule.
+  - all logs: `sourcing_pass:` in block form (inline form flagged, not failed); `no_movement == no_movement_capability + no_movement_structural` where the split is present; `upgraded_validated + upgraded_falsified + no_movement == candidates` — **new-schema logs only** (B3: 292 of 2,443 existing runs break it, because no skill states it). `/prospect` gains the sentence: "Each decisive question is one candidate; the three outcomes sum to `candidates`." Older mismatches are reported as one info count, never per file.
+  - logs that carry an `aria_version:` line, any value including `unrecorded` (B2 — older logs lack the line and are never flagged for missing new fields; a version comparison would grandfather every Cowork log, which numbers 1.x): prospect `changes:` present, every code in D2; `PROCEED` ⇒ `changes` empty; `PROCEED-WITH-CHANGES` ⇒ non-empty; preflight fields per D4 and the D4 verdict rule.
 - [DECISION] D6 — `usage-metrics.sh` additionally emits `PROSPECT_CHANGES <code> <count>` (2.60.0+ logs) and `PREFLIGHT_VERDICT <token> <count>` so `/audit usage` reports both, and the next value analysis can decompose the verdict by reason.
 
 ## Acceptance criteria
@@ -65,7 +65,8 @@ No build step waits on an open row.
 - AC4 `check-gate-logs.py` flags each D5 violation in a fixture set built to contain exactly one of each, and flags nothing in a clean fixture set (both arms in the test).
 - AC5 A pre-2.60.0 log missing `changes:` is **not** flagged (grandfathering arm).
 - AC6 `usage-metrics.sh` emits `GATE_LOG_ISSUE`, `PROSPECT_CHANGES` and `PREFLIGHT_VERDICT` lines; `/audit usage` shows them; on the real knowledge folder the run completes and its existing keys are unchanged (diff of key lines before/after, new keys excepted).
-- AC7 Ports carry the skill-text changes per each port's sync method (generated ports regenerated; hand-synced ports edited and verified line by line), or the port is recorded as not carrying the skill.
+- AC7 Ports carry the skill-text changes per each port's sync method (generated ports regenerated; hand-synced ports edited and verified line by line), or the port is recorded as not carrying the skill. `check-gate-logs.py` ships beside every `usage-metrics.sh` (claude-code `scripts/`, Antigravity and Codex `bin/`, Cursor `scripts/aria/`). Tests that pin today's schema are updated in the same task: `plugin-claude-code/tests/test-usage-metrics.sh`, `plugin-claude-code/tests/test-gate-effort-field.sh` (B4).
+- AC8 The checker reports the share of `changes` entries coded `other`; it can confirm a code is in D2, never that it was the right one (stated in `/audit usage` output).
 
 ## Out of scope
 
