@@ -668,6 +668,20 @@ def test_user_prompt_submit_is_silent_when_the_cli_is_missing_or_fails() -> None
             assert output == {}, (mode, output)
 
 
+def test_strip_harness_frames() -> None:
+    # 2.60.0 spec A D1: the same rules as the shell kt_ps_strip_pasted — pastes and harness frames
+    # are not the user's words; a line a block touches is dropped whole.
+    hook = load_hook_module()
+    s = hook.strip_harness_frames
+    assert s("<task-notification>\n<summary>stripe webhook</summary>\n</task-notification>") == ""
+    assert s("Another Claude session sent a message:\n<agent-message from=\"a\">\nx\n</agent-message>") == ""
+    assert s("<system-reminder>\nhealth access\n</system-reminder>") == ""
+    assert s("fix the stripe webhook\n<task-notification>\nx\n</task-notification>") == "fix the stripe webhook"
+    assert s("keep\n<pasted_content id=\"p\">\na\n</pasted_content>\nafter") == "keep\nafter"
+    assert s("keep\n<pasted_content id=\"z\">\nx") == "keep"
+    assert s("plain prompt, no frames") == "plain prompt, no frames"
+
+
 def test_user_prompt_submit_survives_an_unencodable_prompt() -> None:
     # F4 (final fix wave): the prompt goes to the CLI on stdin as text. A lone surrogate (valid in a
     # JSON \u escape, invalid in UTF-8) and a non-UTF-8 locale both made the encode raise a

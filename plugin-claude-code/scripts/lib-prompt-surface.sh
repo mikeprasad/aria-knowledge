@@ -146,21 +146,34 @@ _kt_ps_fail() { # STEP — record an error status and log it
 # jq run). Without jq the paste branch prints nothing (fails closed: nothing to rank).
 kt_ps_strip_pasted() {
   _kt_ps_in=$(cat 2>/dev/null) || _kt_ps_in=""
+  # 2.60.0 (spec A D1): harness frames are not the user's words either — a task notification, an
+  # agent hand-back (with its lead-in line) and a system reminder are stripped like a paste, so a
+  # background report is never ranked as if the user had typed it (measured: >=29% of injections).
   case $_kt_ps_in in
-    *'<pasted_content'*) ;;
+    *'<pasted_content'*|*'<task-notification'*|*'<agent-message'*|*'<system-reminder'*) ;;
+    *'Another Claude session sent a message:'*) ;;
     *) [ -n "$_kt_ps_in" ] && printf '%s\n' "$_kt_ps_in"; return 0 ;;
   esac
+  # A line touched by a block is dropped whole, and an unterminated block drops the rest — the
+  # same rules the paste strip always had. Literal index(), not regex: the tag names hold hyphens.
   printf '%s' "$_kt_ps_in" | jq -Rrs '
-    def scan($p):
-      if $p then
-        (if test("</pasted_content") then sub("^.*?</pasted_content"; "") | scan(false) else true end)
+    def opens: ["pasted_content", "task-notification", "agent-message", "system-reminder"];
+    def first_open: . as $s
+      | [opens[] as $o | {o: $o, i: ($s | index("<" + $o))} | select(.i != null)]
+      | min_by(.i);
+    def scan($t):
+      if $t then
+        ("</" + $t) as $c
+        | if index($c) then (.[(index($c) + ($c | length)):] | scan(null)) else $t end
       else
-        (if test("<pasted_content") then sub("^.*?<pasted_content"; "") | scan(true) else false end)
+        first_open as $f
+        | if $f then (.[($f.i + ($f.o | length) + 1):] | scan($f.o)) else null end
       end;
     split("\n")
-    | reduce .[] as $l ({p: false, k: []};
-        .p as $p
-        | if $p or ($l | test("<pasted_content")) then .p = ($l | scan($p))
+    | reduce .[] as $l ({t: null, k: []};
+        .t as $t
+        | if $t or ($l | first_open) or ($l == "Another Claude session sent a message:")
+          then .t = ($l | scan($t))
           else .k += [$l] end)
     | .k | join("\n")
   ' 2>/dev/null

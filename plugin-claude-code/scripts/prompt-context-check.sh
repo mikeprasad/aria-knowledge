@@ -74,7 +74,15 @@ _pcc_sid=$(kt_session_key "$INPUT" session_id) || { kt_ps_log claude-code input 
 
 # The user's own words: pasted blocks removed. An empty result is a nofire, not a failure.
 _pcc_text=$(printf '%s' "$_pcc_raw" | kt_ps_strip_pasted)
-[ -n "$_pcc_text" ] || exit 0
+if [ -z "$_pcc_text" ]; then
+  # 2.60.0 (spec A D1): a prompt that was only a paste or a harness frame is countable, so the
+  # strip's effect can be measured after install. Plain empty input is not logged as this reason.
+  case $_pcc_raw in
+    *'<pasted_content'*|*'<task-notification'*|*'<agent-message'*|*'<system-reminder'*) \
+      kt_ps_log claude-code surface stripped-only ;;
+  esac
+  exit 0
+fi
 
 # --- Rank, filter, format (shared core); then emit in Claude Code's shape -----------
 # Output (C4, Claude Code 2.1.319): hookSpecificOutput.additionalContext — a top-level

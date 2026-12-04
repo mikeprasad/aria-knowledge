@@ -363,6 +363,40 @@ def find_codemap(start: Path) -> Path | None:
     return None
 
 
+_FRAME_TAGS = ("pasted_content", "task-notification", "agent-message", "system-reminder")
+_FRAME_LEAD_IN = "Another Claude session sent a message:"
+
+
+def strip_harness_frames(prompt: str) -> str:
+    """The user's own words: pastes and harness frames removed (2.60.0 spec A D1).
+
+    Same rules as the shell kt_ps_strip_pasted: a line any block touches is dropped whole, an
+    unterminated block drops everything after it, and the agent hand-back lead-in line is dropped.
+    """
+    kept: list[str] = []
+    open_tag: str | None = None
+    for line in prompt.split("\n"):
+        touched = open_tag is not None or line == _FRAME_LEAD_IN
+        rest = line
+        while True:
+            if open_tag is not None:
+                close = "</" + open_tag
+                i = rest.find(close)
+                if i < 0:
+                    break
+                rest, open_tag = rest[i + len(close):], None
+            else:
+                hits = [(rest.find("<" + tag), tag) for tag in _FRAME_TAGS if rest.find("<" + tag) >= 0]
+                if not hits:
+                    break
+                i, tag = min(hits)
+                touched = True
+                rest, open_tag = rest[i + len(tag) + 1:], tag
+        if not touched:
+            kept.append(line)
+    return "\n".join(kept).strip("\n")
+
+
 def active_context_matches(prompt: str, knowledge_folder: Path) -> tuple[list[str], list[str]]:
     """Ranked knowledge files for a prompt, from the port's shared CLI (bin/aria-surface.sh).
 
@@ -628,6 +662,7 @@ def user_prompt_submit(raw: str, data: dict[str, Any]) -> None:
         return
 
     prompt = str(data.get("prompt") or "")
+    prompt = strip_harness_frames(prompt)
     if not prompt.strip():
         return
 

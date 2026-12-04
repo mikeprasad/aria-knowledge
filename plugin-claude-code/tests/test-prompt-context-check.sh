@@ -278,6 +278,23 @@ pcc_body() {
   r "stdin piped (>64 KB): every byte was read" 1 "$( [ -f "$T/writer-done" ] && echo 1 || echo 0)"
   r "stdin piped (>64 KB): still fires" 1 "$(ctx | grep -c '^ARIA ACTIVE')"
 
+  # --- 2.60.0 A1: harness frames are not the user's words ----------------------------
+  # The frame carries PROMPT_PAY (a prompt that fires, above), so only the strip explains silence.
+  so_n() { grep -c ' claude-code surface stripped-only$' "$(sdir sb)/aria-surface-hook.log" 2>/dev/null || echo 0; }
+  SO0=$(so_n)
+  payload "$(sid frameonly)" "<task-notification>
+<summary>$PROMPT_PAY</summary>
+</task-notification>"; pcc_exec "$T/in.json"
+  r "frame_only: exit 0 and nothing on stdout" "0|0" "$PCC_RC|$(outsize)"
+  SO1=$(so_n)
+  r "frame_only: logs the stripped-only reason once" 1 "$((SO1 - SO0))"
+  payload "$(sid framemixed)" "$PROMPT_PAY
+<task-notification>
+unrelated report text
+</task-notification>"; pcc_exec "$T/in.json"
+  r "frame_mixed: the user's own words still fire" 1 "$(ctx | grep -c '^ARIA ACTIVE')"
+  r "frame_mixed: nothing logged as stripped-only for it" 0 "$(( $(so_n) - SO1 ))"
+
   # --- registered_in_plugin_json --------------------------------------------
   r "registered: UserPromptSubmit runs the hook with a quoted plugin root, timeout 5" \
     'bash "${CLAUDE_PLUGIN_ROOT}/scripts/prompt-context-check.sh"|5' \
@@ -290,7 +307,7 @@ PCC_RESULTS=$(pcc_body)
 # Every `r` call in pcc_body reports exactly once. If pcc_body dies partway, the checks it
 # never reached would otherwise vanish without failing — so the count is asserted too.
 # Raise it when adding a check; a check that prints a multi-line value also breaks it.
-PCC_EXPECTED=52
+PCC_EXPECTED=56
 PCC_GOT=0
 PCC_TAB=$(printf '\t')
 PCC_OLD_IFS=$IFS

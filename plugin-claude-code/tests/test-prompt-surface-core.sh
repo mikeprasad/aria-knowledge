@@ -298,6 +298,8 @@ ps_body() {
   NL='
 '
   st() { printf '%s' "$1" | ps_fn kt_ps_strip_pasted | tr '\n' '|'; }
+  # What a caller sees: every caller reads the result through \$(…), which drops trailing newlines.
+  stv() { _v=$(printf '%s' "$1" | ps_fn kt_ps_strip_pasted); printf '%s' "$_v"; }
   r "core_strip_pasted: multi-line block dropped" "hi|after|" \
     "$(st "hi${NL}<pasted_content id=\"x\">${NL}secret proj-b${NL}</pasted_content>${NL}after")"
   r "core_strip_pasted: one-line block drops that line" "after|" \
@@ -306,6 +308,17 @@ ps_body() {
     "$(st "keep${NL}<pasted_content id=\"z\">${NL}x${NL}y")"
   r "core_strip_pasted: text without a paste passes through" "a b||c \`d\` \$(e)|" \
     "$(st "a b${NL}${NL}c \`d\` \$(e)")"
+  # 2.60.0 A1: harness frames are not the user's words either (spec A D1).
+  r "core_strip_frames: task notification alone leaves nothing" "[]" \
+    "[$(stv "<task-notification>${NL}<task-id>a1</task-id>${NL}<summary>stripe webhook done</summary>${NL}</task-notification>")]"
+  r "core_strip_frames: agent hand-back with its lead-in leaves nothing" "[]" \
+    "[$(stv "Another Claude session sent a message:${NL}<agent-message from=\"a1\">${NL}homes genome testflight${NL}</agent-message>")]"
+  r "core_strip_frames: system reminder alone leaves nothing" "[]" \
+    "[$(stv "<system-reminder>${NL}health access setup${NL}</system-reminder>")]"
+  r "core_strip_frames: the user's words around a frame survive" "fix the stripe webhook|" \
+    "$(st "fix the stripe webhook${NL}<task-notification>${NL}x${NL}</task-notification>")"
+  r "core_strip_frames: pasted block and frame in one prompt both go" "keep this|" \
+    "$(st "keep this${NL}<pasted_content id=\"p\">${NL}a${NL}</pasted_content>${NL}<system-reminder>${NL}b${NL}</system-reminder>")"
 
   # --- core_sanitize_id: RETIRED 2026-11-13 --------------------------------------------------
   # kt_ps_sanitize_id stripped bytes (non-injective) and is gone; the ledger id is kt_session_key in
@@ -366,7 +379,7 @@ ps_body() {
 PS_RESULTS=$(ps_body)
 
 # Every `r` call in ps_body reports exactly once; raise this when adding a check.
-PS_EXPECTED=60
+PS_EXPECTED=65
 PS_GOT=0
 PS_TAB=$(printf '\t')
 PS_OLD_IFS=$IFS

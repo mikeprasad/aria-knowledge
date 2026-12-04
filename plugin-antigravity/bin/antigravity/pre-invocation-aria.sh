@@ -640,7 +640,8 @@ ag_surface() {
   # nothing, so a transient failure is retried on the next model call.
   local text
   case $content in
-    *'<pasted_content'*) text=$(printf '%s' "$content" | kt_ps_strip_pasted) ;;
+    *'<pasted_content'*|*'<task-notification'*|*'<agent-message'*|*'<system-reminder'*|\
+    *'Another Claude session sent a message:'*) text=$(printf '%s' "$content" | kt_ps_strip_pasted) ;;
     *) text=$content ;;
   esac
   [ -n "$text" ] || { ag_record_step "$state" "$step"; return 0; }   # nofire: nothing typed
