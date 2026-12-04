@@ -56,4 +56,40 @@ assert_eq "pattern-library report: PATTERN_CORE_ENTRIES" 1 "$(rk PATTERN_CORE_EN
 assert_eq "pattern-library report: PATTERN_CANDIDATES" 1 "$(rk PATTERN_CANDIDATES)"
 assert_eq "pattern-library report: PATTERN_LOW_USE (old and cited once; a recent uncited entry is not)" 1 "$(rk PATTERN_LOW_USE)"
 assert_eq "pattern-library report: PATTERN_CITED_OUTSIDE_CORE (7 of 10 recent citations)" 70 "$(rk PATTERN_CITED_OUTSIDE_CORE)"
+# --- C2: promote and maintain ---------------------------------------------------------
+CF="$K/rules/pattern-candidates.md"
+cand() { # NAME FIRST [DEST-LINE]
+  printf '## %s\n\n**First identified:** %s in `logs/x.md`\n%s\n\n### Detection cues\n\n- cue %s\n\n' "$1" "$2" "${3-destination: rules/retrospect-patterns.md}" "$1"
+}
+{ printf '# Pattern candidates\n\n'
+  cand cand-twice 2026-11-20; cand cand-once 2026-11-20 'destination: rules/prospect-patterns.md'
+  cand cand-nodest 2026-11-20 ''; cand cand-outside 2026-11-20 'destination: ../outside.md'
+  cand cand-old 2026-08-01; cand cand-young 2026-08-04; cand cand-recited 2026-07-01 ''
+  cand cand-race 2026-11-20; } > "$CF"
+log prospect/2026-11-20-p1.md '[cand-twice, cand-nodest, cand-outside, cand-recited, cand-race]'
+log prospect/2026-11-26-p2.md '[cand-twice, cand-once, cand-nodest, cand-outside, cand-recited]'
+log prospect/2026-11-27-p3.md '[cand-race]'
+hc() { grep -c "^## $2\$" "$1" 2>/dev/null || :; }
+pl promote "$K/logs/prospect/2026-11-26-p2.md" >/dev/null
+assert_eq "pattern-library promote: a candidate cited by a second log moves to its destination" "1|0" \
+  "$(hc "$K/rules/retrospect-patterns.md" cand-twice)|$(hc "$CF" cand-twice)"
+assert_eq "pattern-library promote: one cited only by the triggering log stays" "1|0" \
+  "$(hc "$CF" cand-once)|$(hc "$K/rules/prospect-patterns.md" cand-once)"
+assert_eq "pattern-library promote: missing and outside-rules destinations are never moved" "1|1|absent" \
+  "$(hc "$CF" cand-nodest)|$(hc "$CF" cand-outside)|$([ -e "$K/outside.md" ] && echo present || echo absent)"
+mkdir -p "$K/archive/pattern-candidates"; echo PRIOR > "$K/archive/pattern-candidates/2026-12.md"
+pl maintain --now 2026-12-01 >/dev/null
+AR="$K/archive/pattern-candidates/2026-12.md"
+assert_eq "pattern-library maintain: a 121+-day uncited candidate is archived (appended) with a pointer" "1|1|0|1" \
+  "$(grep -c PRIOR "$AR")|$(hc "$AR" cand-old)|$(hc "$CF" cand-old)|$(grep -c 'cand-old.*archive/pattern-candidates/2026-12.md' "$CF")"
+assert_eq "pattern-library maintain: a 119-day one and a re-cited old one stay" "1|1" "$(hc "$CF" cand-young)|$(hc "$CF" cand-recited)"
+P3="$K/logs/prospect/2026-11-27-p3.md"
+( python3 "$PLY" "$K" promote "$P3" >/dev/null 2>&1 & python3 "$PLY" "$K" promote "$P3" >/dev/null 2>&1 & wait )
+assert_eq "pattern-library promote: two concurrent runs move a candidate exactly once" "1|0" \
+  "$(hc "$K/rules/retrospect-patterns.md" cand-race)|$(hc "$CF" cand-race)"
+python3 -c 'import fcntl,sys,time; f=open(sys.argv[1],"a"); fcntl.flock(f, fcntl.LOCK_EX); time.sleep(3)' "$K/rules/.pattern-candidates.lock" 2>/dev/null &
+LP=$!; sleep 1
+assert_eq "pattern-library: a held lock skips with a printed reason" "pattern-library: lock busy, skipped" \
+  "$(ARIA_PL_LOCK_WAIT=0.5 python3 "$PLY" "$K" maintain --now 2026-12-01 2>&1 || :)"
+wait "$LP" 2>/dev/null || :
 rm -rf "$PL_T"

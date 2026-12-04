@@ -183,11 +183,151 @@ def report(kf, now):
     print(f"PATTERN_CITED_OUTSIDE_CORE {round(100 * outside / total) if total else 0}")
 
 
+LOCK_WAIT = 5.0
+DESTINATIONS = ("rules/retrospect-patterns.md", "rules/prospect-patterns.md")
+FOOTER = "## Archived candidates"
+DEST_RE = re.compile(r"^destination:\s*(\S+)\s*$")
+
+
+class LockBusy(Exception):
+    pass
+
+
+def locked(kf):
+    """Exclusive lock on rules/.pattern-candidates.lock (not the candidates file: every write
+    replaces that file, so its inode changes and a lock on it would not exclude the next process)."""
+    import fcntl
+    path = os.path.join(kf, "rules", ".pattern-candidates.lock")
+    fh = open(path, "a")
+    wait = float(os.environ.get("ARIA_PL_LOCK_WAIT", LOCK_WAIT))
+    end = time.time() + wait
+    while True:
+        try:
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fh
+        except OSError:
+            if time.time() >= end:
+                fh.close()
+                raise LockBusy()
+            time.sleep(0.1)
+
+
+def write_atomic(path, text):
+    tmp = f"{path}.tmp{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    os.replace(tmp, path)
+
+
+def split_candidates(text):
+    """(preamble, [(name, block)], footer) — blocks run from one entry heading to the next."""
+    lines = text.split("\n")
+    pre, blocks, footer, cur = [], [], [], None
+    for i, line in enumerate(lines):
+        if line.strip() == FOOTER:
+            footer = lines[i:]
+            break
+        m = ENTRY_RE.match(line)
+        if m:
+            cur = [m.group(1), [line]]
+            blocks.append(cur)
+        elif cur:
+            cur[1].append(line)
+        else:
+            pre.append(line)
+    return pre, [(n, "\n".join(b).rstrip("\n") + "\n") for n, b in blocks], footer
+
+
+def join_candidates(pre, blocks, footer):
+    text = "\n".join(pre).rstrip("\n") + "\n\n" + "\n".join(b for _, b in blocks)
+    if footer:
+        text = text.rstrip("\n") + "\n\n" + "\n".join(footer).rstrip("\n") + "\n"
+    return text
+
+
+def citing_logs(kf):
+    """{name: set(log paths)} over every gate log."""
+    out = {}
+    for d in LOG_DIRS:
+        for path in glob.glob(os.path.join(kf, "logs", d, "*.md")):
+            try:
+                for n in patterns_hit(path):
+                    out.setdefault(n, set()).add(os.path.realpath(path))
+            except OSError:
+                continue
+    return out
+
+
+def destination(block):
+    for line in block.splitlines():
+        m = DEST_RE.match(line.strip())
+        if m:
+            return m.group(1) if m.group(1) in DESTINATIONS else None
+    return None
+
+
+def promote(kf, log_path):
+    cf = os.path.join(kf, "rules", "pattern-candidates.md")
+    if not os.path.exists(cf):
+        return
+    trigger = os.path.realpath(log_path)
+    names = set(patterns_hit(log_path))
+    with locked(kf):
+        with open(cf, encoding="utf-8") as fh:
+            pre, blocks, footer = split_candidates(fh.read())
+        cites = citing_logs(kf)
+        keep = []
+        for name, block in blocks:
+            dest = destination(block)
+            if name in names and dest and cites.get(name, set()) - {trigger}:
+                lib = os.path.join(kf, dest)
+                old = open(lib, encoding="utf-8").read() if os.path.exists(lib) else ""
+                if name not in heading_names(lib):
+                    write_atomic(lib, old.rstrip("\n") + "\n\n" + block)
+                print(f"PATTERN_PROMOTED {name} {dest}")
+            else:
+                keep.append((name, block))
+        if len(keep) != len(blocks):
+            write_atomic(cf, join_candidates(pre, keep, footer))
+
+
+def maintain(kf, now):
+    cf = os.path.join(kf, "rules", "pattern-candidates.md")
+    if not os.path.exists(cf):
+        return
+    with locked(kf):
+        with open(cf, encoding="utf-8") as fh:
+            pre, blocks, footer = split_candidates(fh.read())
+        cites = citing_logs(kf)
+        old = now - datetime.timedelta(days=LOW_USE_AGE_DAYS)
+        rel = f"archive/pattern-candidates/{now.strftime('%Y-%m')}.md"
+        keep, moved = [], []
+        for name, block in blocks:
+            f = next((FIRST_RE.match(l) for l in block.splitlines() if FIRST_RE.match(l)), None)
+            first = datetime.date.fromisoformat(f.group(1)) if f else None
+            if first and first < old and len(cites.get(name, set())) <= 1:
+                moved.append((name, block))
+            else:
+                keep.append((name, block))
+        if not moved:
+            return
+        ar = os.path.join(kf, rel)
+        os.makedirs(os.path.dirname(ar), exist_ok=True)
+        prior = open(ar, encoding="utf-8").read() if os.path.exists(ar) else ""
+        write_atomic(ar, (prior.rstrip("\n") + "\n\n" if prior else "") + "\n".join(b for _, b in moved))
+        footer = footer or [FOOTER, ""]
+        footer = footer + [f"- {n} → {rel} ({now.isoformat()})" for n, _ in moved]
+        write_atomic(cf, join_candidates(pre, keep, footer))
+        for n, _ in moved:
+            print(f"PATTERN_ARCHIVED {n} {rel}")
+
+
 def main(argv):
     if len(argv) < 3:
         sys.exit(__doc__)
     kf, cmd, rest = argv[1], argv[2], argv[3:]
     now, cap, if_stale = datetime.date.today(), CAP_BYTES, False
+    log_arg = None
     i = 0
     while i < len(rest):
         a = rest[i]
@@ -197,6 +337,8 @@ def main(argv):
             cap = int(rest[i + 1]); i += 1
         elif a == "--if-stale":
             if_stale = True
+        elif cmd == "promote" and log_arg is None and not a.startswith("--"):
+            log_arg = a
         else:
             sys.exit(f"pattern-library.py: unknown argument {a}")
         i += 1
@@ -204,6 +346,16 @@ def main(argv):
         core(kf, now, if_stale, cap)
     elif cmd == "report":
         report(kf, now)
+    elif cmd in ("promote", "maintain"):
+        try:
+            if cmd == "promote":
+                if not log_arg:
+                    sys.exit("pattern-library.py: promote needs a log path")
+                promote(kf, log_arg)
+            else:
+                maintain(kf, now)
+        except LockBusy:
+            print("pattern-library: lock busy, skipped")
     else:
         sys.exit(f"pattern-library.py: unknown command {cmd}")
 
