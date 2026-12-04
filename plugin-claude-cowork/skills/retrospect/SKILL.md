@@ -129,9 +129,15 @@ Anchor:
 
 ## Step 2: Load Pattern Libraries
 
-Read the canonical pattern library at `<knowledge_folder>/rules/retrospect-patterns.md` (resolved per `<knowledge_folder>/aria-config.md` `knowledge_folder`).
+The canonical libraries (`<knowledge_folder>/rules/retrospect-patterns.md` and `rules/prospect-patterns.md`) hold over a thousand entries, too many to read whole. Load them in parts:
+
+**Core.** Read `<knowledge_folder>/rules/pattern-core.md` whole if it exists. It holds the canonical patterns that gate logs cited most in the last 90 days. Cowork has no Bash, so it cannot run the script that rebuilds it; a Claude Code gate does that.
 
 If the bundle is detected to belong to a known project (commits include paths under a configured `projects_list[<tag>].project_root`), additionally read `<knowledge_folder>/projects/<tag>/retrospect-patterns.md` if it exists.
+
+**Search.** Pick the bundle's own risk words (the kind of change, the surfaces it touches, the failure that would matter most). Search the `##`/`###` headings of the canonical libraries and of `<knowledge_folder>/rules/pattern-candidates.md` for them, and read every matching entry in full.
+
+**State the bound** in the report, so a reader knows what was not loaded: "Pattern libraries: core <n> loaded; canonical + candidates searched by heading for: <words>." Write `core 0 loaded` when `pattern-core.md` does not exist.
 
 Hold both pattern lists in context for use in §4.4 (Failure-Mode Pattern Check). Do not run pattern detection yet — this step is just loading.
 
@@ -486,12 +492,12 @@ Pattern reference:        <pattern-name from library | (novel)>
 If a behavior matches an existing pattern in the library, cite it. If a behavior is *novel* (not in either pattern library), prompt the user:
 
 > "Identified a new failure-mode pattern: `<pattern-name>`. Add to:
->   1) Canonical (`rules/retrospect-patterns.md`) — applies project-agnostic
+>   1) Canonical (a candidate in `rules/pattern-candidates.md`; it moves to `rules/retrospect-patterns.md` once a second gate log cites it) — applies project-agnostic
 >   2) Project-specific (`projects/<proj>/retrospect-patterns.md`)
 >   3) No — surface in this report only
 > Choose: "
 
-If user chooses 1 or 2, append a new entry to the corresponding file using the format defined in `rules/retrospect-patterns.md` ("Pattern entry format" section). The new entry's "First identified" field is today's date and the current retrospective's filename.
+If user chooses 1 or 2, append a new entry to the corresponding file using the format defined in `rules/retrospect-patterns.md` ("Pattern entry format" section). The new entry's "First identified" field is today's date and the current retrospective's filename. Choice 1 writes the entry to `<knowledge_folder>/rules/pattern-candidates.md` (created if missing), with one added line after its "First identified" line: `destination: rules/retrospect-patterns.md`.
 
 ### 4.10. Section 10 — Next-Step Evidence Ask (Residual)
 
@@ -623,10 +629,12 @@ After Step 4 produces the report, write outputs to the configured destinations:
 
 ### Pattern library write-backs
 If §4.9 produced a novel pattern and the user approved adding it, the pattern entry is written to either:
-- `<knowledge_folder>/rules/retrospect-patterns.md` (canonical), or
+- `<knowledge_folder>/rules/pattern-candidates.md` (canonical — created if missing; the entry carries `destination: rules/retrospect-patterns.md`), or
 - `<knowledge_folder>/projects/<proj>/retrospect-patterns.md` (project-specific)
 
 Pattern write-backs are *separate* from intake — they go directly to the patterns file, not through backlog review.
+
+Cowork cannot run the promote step. The candidate stays in `pattern-candidates.md` until a Claude Code gate whose log also cites it runs `pattern-library.py promote`.
 
 ## Step 7: Soft-Suggest Trigger Logic (Claude-side judgment)
 

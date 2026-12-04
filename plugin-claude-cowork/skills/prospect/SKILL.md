@@ -111,11 +111,15 @@ Anchor:
 
 ## Step 2: Load Pattern Libraries
 
-Read the canonical pattern library at `<knowledge_folder>/rules/retrospect-patterns.md` (resolved per `<knowledge_folder>/aria-config.md` `knowledge_folder`). The retrospect pattern library is intentionally shared — most failure-mode patterns (theory-driven refactor, scope creep, abstraction-first, etc.) apply forward as well as backward.
+The canonical libraries (`<knowledge_folder>/rules/retrospect-patterns.md` and `rules/prospect-patterns.md`) hold over a thousand entries, too many to read whole. Load them in parts:
 
-If a `<knowledge_folder>/rules/prospect-patterns.md` file exists, also load that (forward-only patterns may emerge over time and be catalogued separately). Do not require it.
+**Core.** Read `<knowledge_folder>/rules/pattern-core.md` whole if it exists. It holds the canonical patterns that gate logs cited most in the last 90 days. Cowork has no Bash, so it cannot run the script that rebuilds it; a Claude Code gate does that.
 
 If the plan is detected to belong to a known project (file paths or ticket IDs match a configured `projects_list[<tag>].project_root`), additionally read `<knowledge_folder>/projects/<tag>/retrospect-patterns.md` if it exists, and `<knowledge_folder>/projects/<tag>/prospect-patterns.md` if it exists.
+
+**Search.** Pick the plan's own risk words (the kind of change, the surfaces it touches, the failure that would matter most). Search the `##`/`###` headings of the canonical libraries and of `<knowledge_folder>/rules/pattern-candidates.md` for them, and read every matching entry in full.
+
+**State the bound** in the report, so a reader knows what was not loaded: "Pattern libraries: core <n> loaded; canonical + candidates searched by heading for: <words>." Write `core 0 loaded` when `pattern-core.md` does not exist.
 
 Hold all loaded pattern lists in context for use in §4.4 (Failure-Mode Pattern Check). Do not run pattern detection yet — this step is just loading.
 
@@ -509,12 +513,12 @@ Examples of plan-formation issues this section catches:
 If a behavior matches an existing pattern in the library, cite it. If a behavior is *novel*, prompt the user:
 
 > "Identified a new plan-formation failure pattern: `<pattern-name>`. Add to:
->   1) Canonical (`rules/prospect-patterns.md` — creates if missing) — applies project-agnostic
+>   1) Canonical (a candidate in `rules/pattern-candidates.md`; it moves to `rules/prospect-patterns.md` once a second gate log cites it) — applies project-agnostic
 >   2) Project-specific (`projects/<proj>/prospect-patterns.md`)
 >   3) No — surface in this report only
 > Choose: "
 
-If user chooses 1 or 2, append a new entry to the corresponding file using the same "Pattern entry format" defined in `rules/retrospect-patterns.md`. The new entry's "First identified" field is today's date and the current prospect's filename.
+If user chooses 1 or 2, append a new entry to the corresponding file using the same "Pattern entry format" defined in `rules/retrospect-patterns.md`. The new entry's "First identified" field is today's date and the current prospect's filename. Choice 1 writes the entry to `<knowledge_folder>/rules/pattern-candidates.md` (created if missing), with one added line after its "First identified" line: `destination: rules/prospect-patterns.md`.
 
 ### 4.10. Section 10 — Pre-Execution Evidence Ask (Residual)
 
@@ -626,10 +630,12 @@ After Step 4 produces the report, write outputs to the configured destinations:
 
 ### Pattern library write-backs
 If §4.9 produced a novel pattern and the user approved adding it, the pattern entry is written to either:
-- `<knowledge_folder>/rules/prospect-patterns.md` (canonical — created if missing), or
+- `<knowledge_folder>/rules/pattern-candidates.md` (canonical — created if missing; the entry carries `destination: rules/prospect-patterns.md`), or
 - `<knowledge_folder>/projects/<proj>/prospect-patterns.md` (project-specific — created if missing)
 
 Pattern write-backs are *separate* from intake — they go directly to the patterns file, not through backlog review.
+
+Cowork cannot run the promote step. The candidate stays in `pattern-candidates.md` until a Claude Code gate whose log also cites it runs `pattern-library.py promote`.
 
 ## Step 7: Soft-Suggest Trigger Logic (Claude-side judgment)
 

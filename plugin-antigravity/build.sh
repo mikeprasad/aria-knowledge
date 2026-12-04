@@ -284,6 +284,7 @@ for f in "$SRC/scripts"/*.sh; do
 done
 # 2.60.0: usage-metrics.sh calls check-gate-logs.py beside it; the loop above copies only *.sh.
 cp "$SRC/scripts/check-gate-logs.py" "$DST/bin/check-gate-logs.py"
+cp "$SRC/scripts/pattern-library.py" "$DST/bin/pattern-library.py"
 
 # Uniform sed pass across every canonical bin script — covers both $HOME/.claude
 # (bash form, in code) and ~/.claude (tilde form, in comments). More-specific

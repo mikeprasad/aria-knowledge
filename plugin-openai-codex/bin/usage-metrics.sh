@@ -192,6 +192,13 @@ else
   echo "GATE_LOG_ISSUE unavailable 1"
 fi
 
+# --- Pattern libraries: generated core, candidates, low-use and coverage (2.60.0; read-only) ---
+if command -v python3 >/dev/null 2>&1; then
+  python3 -I "$DIR/pattern-library.py" "$KF" report 2>/dev/null || echo "PATTERN_REPORT unavailable 1"
+else
+  echo "PATTERN_REPORT unavailable 1"
+fi
+
 # --- Corpus: per-content-dir .md counts (exclude README.md) ---
 corpus_total=0
 for d in $KT_CONTENT_DIRS; do
