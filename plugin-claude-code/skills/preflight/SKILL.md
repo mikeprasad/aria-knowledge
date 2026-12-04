@@ -202,7 +202,7 @@ P4 census bound        PASS    2 idioms, exit codes read; CODE census, data not 
 P5 non-vacuity         PASS    envelope asserted + 5 size-writes observed
 P6 mutation            INVALID probe restored from git, working edit lost — redo from byte backup
 
-VERDICT: NOT READY — 1 FAIL, 1 INVALID
+VERDICT: NOT-READY — 1 FAIL, 1 INVALID
 ```
 
 **Any FAIL or INVALID ⇒ do not make the claim.** Fix, or state the limitation explicitly in the same
@@ -271,6 +271,27 @@ the surrounding setting. They match different things, and the difference is load
 
 Docs-only diffs are silent under every combination, including a gated repo. That is deliberate: a gate
 that fires on a README edit is the one that gets switched off wholesale.
+
+Write the log with this frontmatter first (2.60.0 — before it, the skill named no fields, so 37% of logs had no verdict and the rest used 19 spellings):
+
+```yaml
+---
+type: preflight
+date: <YYYY-MM-DD>
+scope: <session | ticket | file>
+target: <one line: the claim this preflight gates>
+model: <model running this gate, or unrecorded>
+effort: <output of printf '%s\n' "${CLAUDE_EFFORT:-unrecorded}">
+aria_version: <output of sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json" | head -1, or unrecorded>
+checks: {P1: <PASS|FAIL|INVALID|SKIPPED>, P2: …, P3: …, P4: …, P5: …, P6: …}
+verdict: <READY | READY-WITH-LIMITS | NOT-READY>
+limits: <one line; required for READY-WITH-LIMITS, empty otherwise>
+patterns_hit: []
+tags: [preflight, <scope>, <project-tag-if-detected>]
+---
+```
+
+**The verdict is a rule, not a judgment:** any `INVALID` ⇒ `NOT-READY`. Any `FAIL` ⇒ `NOT-READY`, or `READY-WITH-LIMITS` when the limitation is stated in `limits` (and in the same sentence as the claim). Otherwise `READY`. The body's `VERDICT:` line uses the same token.
 
 Then write the table to `<knowledge_folder>/logs/preflight/<date>-<scope>.md` when the change is
 non-trivial, and run aria's standard intake. A preflight that found something is a candidate
