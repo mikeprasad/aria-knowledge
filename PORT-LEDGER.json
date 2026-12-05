@@ -106,8 +106,8 @@
     }
   },
   "antigravity": {
-    "version": "2.60.0",
-    "parity_target": "2.60.0",
+    "version": "2.60.1",
+    "parity_target": "2.60.1",
     "last_parity_pass": "2026-12-05",
     "sla": "undeclared",
     "surfaces": {
@@ -150,7 +150,7 @@
       "plugin-antigravity/skills/wrapup/SKILL.md": "4af8eada91971c868dd7c8d58b688e5d7a0708320a0717a284dfcf1336bb1c77",
       "plugin-antigravity/bin/lib-index-match.sh": "c6816301ee9cf48804b7778789cde1e50339feeca6a7a5fc4df126d4e631d3e1",
       "plugin-antigravity/bin/aria-surface.sh": "ce4bb5aee34867f354efe9a9daa958a0d259148814c7616821f0a9c8a7ce473f",
-      "plugin-antigravity/bin/lib-prompt-surface.sh": "645670c84125e155d5e226669f402500fbc09cb9b9bc4def046cb896a3011873"
+      "plugin-antigravity/bin/lib-prompt-surface.sh": "6b5d4ff149afde700baef8521d1911d2991d26caf3007fdc95ce960afdb04b3c"
     }
   }
 }

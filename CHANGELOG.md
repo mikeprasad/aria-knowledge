@@ -2,6 +2,21 @@
 
 All notable changes to ARIA will be documented in this file.
 
+## 2.60.1 — 2026-12-05
+
+**Active surfacing removes a harness frame only when it is closed.** A user who typed about a frame tag (for example an unclosed `<system-reminder` in prose) lost the rest of the prompt, and words after a closing tag on the same line were dropped. Now a frame is removed only when closed, the words around it are kept, and an unclosed tag stays as typed. Pastes keep their 2.58.0 rules. The stripper no longer uses jq `index()`, which returns byte offsets on jq 1.6 and so cut in the wrong place after non-ASCII text; it uses regex, which counts characters on every jq (jq 1.6 itself was not run). Codex mirrors the same rules.
+
+**The pattern core reads older entry shapes.** Entries that write their fields as inline bold labels (`**Detection cues:** …`) or under "When it fires", "Trigger" or "Do instead" now give the core a detection and counter line. Across the 962 canonical entries: empty detection 36 → 18, empty counter 16 → 1. The backtest still covers 54%.
+
+**Decided, not changed.**
+
+- A single matched project tag still fires surfacing on its own (the 2.58.0 rule). The 2.60.0 evaluation tested tag co-occurrence, not this rule, so there is no measurement against it.
+- The rules digest keeps its main-session-only directives. Measured: SESSION STATE, PROJECT PICKER and PROJECT CONTEXT are 4,438 of 26,160 bytes (17%), loaded by every subagent that loads the digest. The only channel subagents never receive is SessionStart output, which is replaced by a short preview past a size threshold that is not documented (the startup payload is already 1,083 characters, and a 35 KB first-install digest once arrived as a 2 KB preview). Moving 4.4 KB there would risk losing handoff resume to save about 1.1k tokens per subagent, so it was not built.
+
+Also removed: a scratch test runner (`plugin-claude-code/tests/.run-one.sh`) committed by mistake in 2.60.0. It was never in a release zip.
+
+Ports: Codex `2.60.1-codex.0`, Cursor `2.60.1-cursor.0`, Antigravity `2.60.1`. Cowork stays 1.8.6 (no change).
+
 ## 2.60.0 — 2026-12-05
 
 Three changes from a new value analysis (`docs/value-analysis.md`): active surfacing named the wrong files, gate logs could not say why a plan changed, and the pattern libraries had grown past what a gate can read.
