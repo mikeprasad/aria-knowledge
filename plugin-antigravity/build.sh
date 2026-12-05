@@ -126,6 +126,25 @@ if [ -f "$DST/skills/setup/SKILL.md" ]; then
   rm -f "$DST/skills/setup/SKILL.md.bak"
 fi
 
+# 2.60.0 (plan P3): the gate skills record aria_version with a command that reads
+# .claude-plugin/plugin.json, which this port does not have. Point it at version.txt; a skill
+# that no longer carries the canonical command fails the build instead of recording
+# `unrecorded` silently.
+for s in prospect retrospect preflight; do
+  f="$DST/skills/$s/SKILL.md"
+  [ -f "$f" ] || continue
+  "$PYTHON_BIN" -c '
+import sys
+p = sys.argv[1]
+old = """sed -n '"'"'s/^ *"version": *"\\([^"]*\\)".*/\\1/p'"'"' "${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json" | head -1"""
+new = """head -1 "${CLAUDE_PLUGIN_ROOT}/version.txt\""""
+t = open(p).read()
+if old not in t:
+    sys.exit("build.sh: " + p + ": canonical aria_version command not found")
+open(p, "w").write(t.replace(old, new))
+' "$f" || exit 1
+done
+
 # --- Apply port-specific skill overlays ---
 # Overlays at plugin-antigravity/overlays/skills/<name>/SKILL.md replace the
 # canonical-derived version for skills whose behavioral logic doesn't fit
@@ -263,6 +282,9 @@ for f in "$SRC/scripts"/*.sh; do
   cp "$f" "$DST/bin/$name"
   chmod +x "$DST/bin/$name"
 done
+# 2.60.0: usage-metrics.sh calls check-gate-logs.py beside it; the loop above copies only *.sh.
+cp "$SRC/scripts/check-gate-logs.py" "$DST/bin/check-gate-logs.py"
+cp "$SRC/scripts/pattern-library.py" "$DST/bin/pattern-library.py"
 
 # Uniform sed pass across every canonical bin script — covers both $HOME/.claude
 # (bash form, in code) and ~/.claude (tilde form, in comments). More-specific

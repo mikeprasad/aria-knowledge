@@ -183,7 +183,7 @@ check "M4 digest_clause: new clause is 59 bytes (instrument)" "59" "$(printf '%s
 check "M4 digest_clause: carries the new clause|drops the old ledger name|drops the ls -t warning" "1|0|0" \
   "$(grep -cF "$NEWCL" "$DIGEST")|$(grep -cF 'aria-active-$CLAUDE_CODE_SESSION_ID' "$DIGEST")|$(grep -cF 'never use `ls -t`' "$DIGEST")"
 dsize=$(wc -c < "$DIGEST" | tr -d ' ')
-check "M4 digest_clause: size = 26152 and within the 26198 ceiling" "26152|1" "$dsize|$([ "$dsize" -le 26198 ] && echo 1 || echo 0)"
+check "M4 digest_clause: size = 26160 (2.60.0 A3 wording) and within the 26198 ceiling" "26160|1" "$dsize|$([ "$dsize" -le 26198 ] && echo 1 || echo 0)"
 # The per-rule lock, run as plugin-claude-code/tests/test-aria-rules-digest.sh runs it: green with no relock.
 SRC="$DIR/plugin-claude-code/template/rules/working-rules.md"
 LOCK="$DIR/plugin-claude-code/tests/fixtures/aria-rules.digest-lock.tsv"

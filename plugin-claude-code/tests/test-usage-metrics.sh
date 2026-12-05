@@ -161,4 +161,14 @@ assert_eq "CV commented + trailing-space closed"  "2" "$(cv RETRO_CLOSED)"
 assert_eq "CV commented partial counts"           "1" "$(cv RETRO_PARTIAL)"
 assert_eq "CV retro month closed/total"           "2026-07 2 3" "$(cv RETRO_MONTH)"
 
+# 2.60.0 B2: gate-log checker wired in; a missing checker degrades to one line, never an error.
+assert_eq "UM gate-log kinds reported (8)" "8" "$(printf '%s\n' "$OUT" | grep -c '^GATE_LOG_ISSUE [a-z-]* [0-9]*$')"
+GL="$UM_TMP/gl-noscript"; mkdir -p "$GL"; cp "$BIN/usage-metrics.sh" "$BIN/config.sh" "$GL/"
+GL_OUT="$( KT_KNOWLEDGE_FOLDER="$KF" KT_CONFIG="$UM_TMP/absent.md" sh "$GL/usage-metrics.sh" || : )"
+assert_eq "UM missing checker -> unavailable" "GATE_LOG_ISSUE unavailable 1" "$(printf '%s\n' "$GL_OUT" | grep '^GATE_LOG_ISSUE')"
+
+# 2.60.0 C (D4): the pattern-library report keys ride along.
+assert_eq "UM pattern report keys (4)" "4" "$(printf '%s\n' "$OUT" | grep -cE '^PATTERN_(CORE_ENTRIES|CANDIDATES|LOW_USE|CITED_OUTSIDE_CORE) [0-9]+$')"
+assert_eq "UM missing pattern-library -> unavailable" "PATTERN_REPORT unavailable 1" "$(printf '%s\n' "$GL_OUT" | grep '^PATTERN_REPORT')"
+
 rm -rf "$UM_TMP"

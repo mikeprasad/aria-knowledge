@@ -93,7 +93,7 @@ pcc_body() {
   r "fires: valid JSON with the UserPromptSubmit event" UserPromptSubmit \
     "$(jq -r '.hookSpecificOutput.hookEventName // empty' "$T/out" 2>/dev/null)"
   C=$(ctx)
-  case "$C" in "ARIA ACTIVE — "*" knowledge file(s) for this task (tags: "*"). Read them before answering and say in one line which you used and why:"*) h=1 ;; *) h=0 ;; esac
+  case "$C" in "ARIA ACTIVE — "*" knowledge file(s) for this task (tags: "*"). Read any that bear on this task, and say in one line which you used and why — or that none applied:"*) h=1 ;; *) h=0 ;; esac
   r "fires: header text" 1 "$h"
   case "$C" in *"
 - $KF/projects/proj-b/deposits.md"*) h=1 ;; *) h=0 ;; esac
@@ -102,8 +102,13 @@ pcc_body() {
   L=$(printf '%s\n' "$C" | grep -c '^- /')
   r "fires: n in header equals path lines" "$N" "$L"
   r "fires: at most 5 paths" 1 "$( [ "${L:-0}" -ge 1 ] && [ "${L:-0}" -le 5 ] && echo 1 || echo 0)"
-  case "$C" in *PCC-BODY-SENTINEL*|*"Deposit handling"*) h=1 ;; *) h=0 ;; esac
-  r "fires: no file bodies, no descriptions" 0 "$h"
+  # 2.60.0 A3: descriptions now ride with the path (spec A D3). The 2.58.0 guard existed for the
+  # host's cap (an additionalContext over 10,000 chars is replaced by a preview), so assert that.
+  case "$C" in *PCC-BODY-SENTINEL*) h=1 ;; *) h=0 ;; esac
+  r "fires: no file bodies; the injection stays under the host's 10,000-char cap" "0|1" \
+    "$h|$( [ "$(printf '%s' "$C" | wc -m | tr -d ' ')" -lt 10000 ] && echo 1 || echo 0)"
+  r "fires: the pointer carries the index description" 1 \
+    "$(ctx | grep -cxF -- "- $KF/projects/proj-b/deposits.md — Deposit handling")"
   r "fires: additionalContext under 10,000 chars" 1 "$( [ "${#C}" -lt 10000 ] && echo 1 || echo 0)"
   r "fires: top-level shape is only hookSpecificOutput" hookSpecificOutput "$(jq -r 'keys|join(",")' "$T/out" 2>/dev/null)"
   r "fires: ledger records the relative path" 1 \
@@ -133,7 +138,7 @@ pcc_body() {
   # --- single_project_tag_fires_once (ledger cadence) ----------------------
   payload "$(sid once)" "notes on proj-a please"
   pcc_exec "$T/in.json"
-  r "once: first call fires" 1 "$(ctx | grep -c "^- $KF/projects/proj-a/hooks.md\$")"
+  r "once: first call fires" 1 "$(ctx | grep -c "^- $KF/projects/proj-a/hooks.md — Hook retry notes\$")"
   pcc_exec "$T/in.json"
   r "once: second identical call is silent" "0|0" "$PCC_RC|$(outsize)"
   payload "$(sid once)" "$PROMPT_PAY"
@@ -185,13 +190,13 @@ pcc_body() {
   KS="$T/k space"; mk_kf "$KS"; HS="$T/home-s"; mk_home "$HS" "$KS"
   mksd sbs
   payload "$(sid sp1)" "$PROMPT_PAY"; pcc_exec "$T/in.json" HOME="$HS" KT_STATE_BASE="$T/sbs"
-  r "space path: miss lists the spaced absolute path" 1 "$(ctx | grep -cxF -- "- $KS/projects/proj-b/deposits.md")"
+  r "space path: miss lists the spaced absolute path" 1 "$(ctx | grep -cxF -- "- $KS/projects/proj-b/deposits.md — Deposit handling")"
   INO1=$(inode "$(sdir sbs)")
   payload "$(sid sp2)" "$PROMPT_PAY"; pcc_exec "$T/in.json" HOME="$HS" KT_STATE_BASE="$T/sbs"
   r "space path: second call was served from the cache (not re-written)" "1|$INO1" \
     "$( [ -n "$INO1" ] && echo 1 || echo 0)|$(inode "$(sdir sbs)")"
   r "space path: cache hit lists it too, with the project tag" "1|1" \
-    "$(ctx | grep -cxF -- "- $KS/projects/proj-b/deposits.md")|$(ctx | grep -c 'tags: [^)]*proj-b')"
+    "$(ctx | grep -cxF -- "- $KS/projects/proj-b/deposits.md — Deposit handling")|$(ctx | grep -c 'tags: [^)]*proj-b')"
 
   # --- config_cache_symlink_refused -------------------------------------------
   # The cache name is planted as a symlink to a file WE own that would visibly misbehave
@@ -208,7 +213,7 @@ pcc_body() {
   ln -s "$T/evil.sh" "$(sdir sbl)/$KEYED"
   payload "$(sid sym)" "$PROMPT_PAY"; pcc_exec "$T/in.json" KT_STATE_BASE="$T/sbl"
   r "symlink cache: never executed (no marker)" 0 "$( [ -e "$T/sym-marker" ] && echo 1 || echo 0)"
-  r "symlink cache: hook output still correct" 1 "$(ctx | grep -cxF -- "- $KF/projects/proj-b/deposits.md")"
+  r "symlink cache: hook output still correct" 1 "$(ctx | grep -cxF -- "- $KF/projects/proj-b/deposits.md — Deposit handling")"
   r "symlink cache: link target left unmodified" 1 "$(cmp -s "$T/evil.sh" "$T/evil.orig" && echo 1 || echo 0)"
   # Variant: the link points at a VALID-LOOKING data cache (right header and key) naming a
   # different knowledge folder. Reading it would be safe from execution but would still let a
@@ -221,7 +226,7 @@ pcc_body() {
   ln -s "$T/planted.dat" "$(sdir sbv)/$KEYED"
   payload "$(sid symv)" "$PROMPT_PAY"; pcc_exec "$T/in.json" KT_STATE_BASE="$T/sbv"
   r "symlink cache: valid-looking data behind a link is not used" "1|0" \
-    "$(ctx | grep -cxF -- "- $KF/projects/proj-b/deposits.md")|$(ctx | grep -cF -- "$KS/")"
+    "$(ctx | grep -cxF -- "- $KF/projects/proj-b/deposits.md — Deposit handling")|$(ctx | grep -cF -- "$KS/")"
 
   # --- session_id_cannot_escape_ledger_dir -------------------------------------
   # Pre-create a directory under the ledger prefix so an UNVALIDATED id would resolve
@@ -278,6 +283,23 @@ pcc_body() {
   r "stdin piped (>64 KB): every byte was read" 1 "$( [ -f "$T/writer-done" ] && echo 1 || echo 0)"
   r "stdin piped (>64 KB): still fires" 1 "$(ctx | grep -c '^ARIA ACTIVE')"
 
+  # --- 2.60.0 A1: harness frames are not the user's words ----------------------------
+  # The frame carries PROMPT_PAY (a prompt that fires, above), so only the strip explains silence.
+  so_n() { grep -c ' claude-code surface stripped-only$' "$(sdir sb)/aria-surface-hook.log" 2>/dev/null || echo 0; }
+  SO0=$(so_n)
+  payload "$(sid frameonly)" "<task-notification>
+<summary>$PROMPT_PAY</summary>
+</task-notification>"; pcc_exec "$T/in.json"
+  r "frame_only: exit 0 and nothing on stdout" "0|0" "$PCC_RC|$(outsize)"
+  SO1=$(so_n)
+  r "frame_only: logs the stripped-only reason once" 1 "$((SO1 - SO0))"
+  payload "$(sid framemixed)" "$PROMPT_PAY
+<task-notification>
+unrelated report text
+</task-notification>"; pcc_exec "$T/in.json"
+  r "frame_mixed: the user's own words still fire" 1 "$(ctx | grep -c '^ARIA ACTIVE')"
+  r "frame_mixed: nothing logged as stripped-only for it" 0 "$(( $(so_n) - SO1 ))"
+
   # --- registered_in_plugin_json --------------------------------------------
   r "registered: UserPromptSubmit runs the hook with a quoted plugin root, timeout 5" \
     'bash "${CLAUDE_PLUGIN_ROOT}/scripts/prompt-context-check.sh"|5' \
@@ -290,7 +312,7 @@ PCC_RESULTS=$(pcc_body)
 # Every `r` call in pcc_body reports exactly once. If pcc_body dies partway, the checks it
 # never reached would otherwise vanish without failing — so the count is asserted too.
 # Raise it when adding a check; a check that prints a multi-line value also breaks it.
-PCC_EXPECTED=52
+PCC_EXPECTED=57
 PCC_GOT=0
 PCC_TAB=$(printf '\t')
 PCC_OLD_IFS=$IFS

@@ -18,7 +18,7 @@ PS_FIXTURE="$(cd "$(dirname "$0")/../../tests/repros/fixtures/surfacing" && pwd)
 # Defined at top level and CALLED inside $( ): bash 3.2 (macOS /bin/sh) cannot parse a `case`
 # pattern's closing `)` written directly inside a command substitution.
 ps_header_ok() { # TEXT → 1 if it opens with the injection header
-  case "$1" in "ARIA ACTIVE — "*" knowledge file(s) for this task (tags: "*"). Read them before answering and say in one line which you used and why:"*) echo 1 ;; *) echo 0 ;; esac
+  case "$1" in "ARIA ACTIVE — "*" knowledge file(s) for this task (tags: "*"). Read any that bear on this task, and say in one line which you used and why — or that none applied:"*) echo 1 ;; *) echo 0 ;; esac
 }
 ps_has_line() { # TEXT LINE → 1 if LINE is one of TEXT's lines
   printf '%s\n' "$1" | grep -cxF -- "$2"
@@ -91,7 +91,7 @@ ps_body() {
   O=$(out)
   r "core_injects_paths: status injected" injected "$PS_STATUS"
   r "core_injects_paths: opens with the ARIA ACTIVE header" 1 "$(ps_header_ok "$O")"
-  r "core_injects_paths: lists the ranked absolute path" 1 "$(ps_has_line "$O" "- $KF/projects/proj-b/deposits.md")"
+  r "core_injects_paths: lists the ranked absolute path" 1 "$(ps_has_line "$O" "- $KF/projects/proj-b/deposits.md — Deposit handling")"
   N=$(printf '%s' "$O" | sed -n 's/^ARIA ACTIVE — \([0-9]*\) knowledge.*/\1/p')
   L=$(printf '%s\n' "$O" | grep -c '^- /')
   r "core_injects_paths: n in header equals absolute path lines" "$N" "$L"
@@ -116,7 +116,7 @@ ps_body() {
   }
   printf 'references/seed-entry.md\n' > "$T/ledger-c"; SEED=$(cksum < "$T/ledger-c")
   PS_NOCOMMIT=1; ps_call "$CFG" "$T/cache" "$PROMPT_PAY" "$T/ledger-c"; PS_NOCOMMIT=
-  EXP=$(out | sed -n "s|^- $KF/||p"); EXPL=$(printf '%s' "$EXP" | tr '\n' '|')
+  EXP=$(out | sed -n "s|^- $KF/||p" | sed 's| — .*$||'); EXPL=$(printf '%s' "$EXP" | tr '\n' '|')
   NEXP=$(printf '%s\n' "$EXP" | grep -c .)
   r "core_surface_does_not_record: surface alone still injects" injected "$PS_STATUS"
   r "core_surface_does_not_record: ledger unchanged after surface alone" "$SEED" "$(cksum < "$T/ledger-c")"
@@ -215,7 +215,7 @@ ps_body() {
   r "core_unsafe_entries_never_surfaced: neither entry is in the injection" \
     0 "$(printf '%s\n' "$U1" | grep -c -e '/abs/outside\.md' -e 'escape\.md')"
   r "core_unsafe_entries_never_surfaced: first call still fires with the safe paths" \
-    "1|1" "$(ps_header_ok "$U1")|$(ps_has_line "$U1" "- KF/projects/proj-b/deposits.md")"
+    "1|1" "$(ps_header_ok "$U1")|$(ps_has_line "$U1" "- KF/projects/proj-b/deposits.md — Deposit handling")"
   r "core_unsafe_entries_never_surfaced: second call matches the clean fixture (output, status)" \
     "$(printf '%s' "$C2" | cksum)|$C2S" "$(printf '%s' "$U2" | cksum)|$U2S"
   r "core_unsafe_entries_never_surfaced: the drop is logged as dropped-unsafe-entry" \
@@ -298,6 +298,8 @@ ps_body() {
   NL='
 '
   st() { printf '%s' "$1" | ps_fn kt_ps_strip_pasted | tr '\n' '|'; }
+  # What a caller sees: every caller reads the result through \$(…), which drops trailing newlines.
+  stv() { _v=$(printf '%s' "$1" | ps_fn kt_ps_strip_pasted); printf '%s' "$_v"; }
   r "core_strip_pasted: multi-line block dropped" "hi|after|" \
     "$(st "hi${NL}<pasted_content id=\"x\">${NL}secret proj-b${NL}</pasted_content>${NL}after")"
   r "core_strip_pasted: one-line block drops that line" "after|" \
@@ -306,6 +308,23 @@ ps_body() {
     "$(st "keep${NL}<pasted_content id=\"z\">${NL}x${NL}y")"
   r "core_strip_pasted: text without a paste passes through" "a b||c \`d\` \$(e)|" \
     "$(st "a b${NL}${NL}c \`d\` \$(e)")"
+  # 2.60.0 A1: harness frames are not the user's words either (spec A D1).
+  r "core_strip_frames: task notification alone leaves nothing" "[]" \
+    "[$(stv "<task-notification>${NL}<task-id>a1</task-id>${NL}<summary>stripe webhook done</summary>${NL}</task-notification>")]"
+  r "core_strip_frames: agent hand-back with its lead-in leaves nothing" "[]" \
+    "[$(stv "Another Claude session sent a message:${NL}<agent-message from=\"a1\">${NL}homes genome testflight${NL}</agent-message>")]"
+  r "core_strip_frames: system reminder alone leaves nothing" "[]" \
+    "[$(stv "<system-reminder>${NL}health access setup${NL}</system-reminder>")]"
+  r "core_strip_frames: the user's words around a frame survive" "fix the stripe webhook|" \
+    "$(st "fix the stripe webhook${NL}<task-notification>${NL}x${NL}</task-notification>")"
+  r "core_strip_frames: pasted block and frame in one prompt both go" "keep this|" \
+    "$(st "keep this${NL}<pasted_content id=\"p\">${NL}a${NL}</pasted_content>${NL}<system-reminder>${NL}b${NL}</system-reminder>")"
+
+  # 2.60.0 A3: the pointer carries the index description, cut at 120 characters.
+  r "core_pointer_desc: a short description passes through" "Deposit handling" \
+    "$(printf '%s' "Deposit handling" | ps_fn kt_ps_pointer_desc)"
+  r "core_pointer_desc: a long description is cut at 120 characters" 120 \
+    "$(printf '%0200d' 0 | ps_fn kt_ps_pointer_desc | LC_ALL=en_US.UTF-8 wc -m | tr -d ' ')"
 
   # --- core_sanitize_id: RETIRED 2026-11-13 --------------------------------------------------
   # kt_ps_sanitize_id stripped bytes (non-injective) and is gone; the ledger id is kt_session_key in
@@ -328,9 +347,9 @@ ps_body() {
   r "core_two_configs_two_caches: second call for each was a hit (no rewrite)" "1|$I1" \
     "$( [ -n "$I1" ] && echo 1 || echo 0)|$(inodes "$T/cache-2")"
   r "core_two_configs_two_caches: A injects A's folder on miss and hit" "1|1" \
-    "$(ps_has_line "$A1" "- $KF/projects/proj-b/deposits.md")|$(ps_has_line "$A2" "- $KF/projects/proj-b/deposits.md")"
+    "$(ps_has_line "$A1" "- $KF/projects/proj-b/deposits.md — Deposit handling")|$(ps_has_line "$A2" "- $KF/projects/proj-b/deposits.md — Deposit handling")"
   r "core_two_configs_two_caches: B injects B's folder on miss and hit" "1|1" \
-    "$(ps_has_line "$B1" "- $KB/projects/proj-b/deposits.md")|$(ps_has_line "$B2" "- $KB/projects/proj-b/deposits.md")"
+    "$(ps_has_line "$B1" "- $KB/projects/proj-b/deposits.md — Deposit handling")|$(ps_has_line "$B2" "- $KB/projects/proj-b/deposits.md — Deposit handling")"
 
   # --- core_cache_symlink_refused (at the keyed name) -------------------------------------------
   # G1 renamed the cache, so test-prompt-context-check.sh's symlink arms now plant the OLD name
@@ -342,7 +361,7 @@ ps_body() {
   ln -s "$T/evil.sh" "$T/cache-l/aria-knowledge-$UIDN/$KEYED"
   ps_call "$CFG" "$T/cache-l" "$PROMPT_PAY" "$T/ledger-l"
   r "core_cache_symlink_refused: never executed (no marker)" 0 "$( [ -e "$T/sym-marker" ] && echo 1 || echo 0)"
-  r "core_cache_symlink_refused: output still correct" 1 "$(ps_has_line "$(out)" "- $KF/projects/proj-b/deposits.md")"
+  r "core_cache_symlink_refused: output still correct" 1 "$(ps_has_line "$(out)" "- $KF/projects/proj-b/deposits.md — Deposit handling")"
   r "core_cache_symlink_refused: link target left unmodified" 1 "$(cmp -s "$T/evil.sh" "$T/evil.orig" && echo 1 || echo 0)"
   # A valid-looking data cache (right header and key) naming a DIFFERENT folder, behind a link.
   KS="$T/kf-s"; mk_kf "$KS"
@@ -354,19 +373,19 @@ ps_body() {
   ln -s "$T/planted.dat" "$T/cache-v/aria-knowledge-$UIDN/$KEYED"
   ps_call "$CFG" "$T/cache-v" "$PROMPT_PAY" "$T/ledger-v"
   r "core_cache_symlink_refused: planted data behind a link is not used" "1|0" \
-    "$(ps_has_line "$(out)" "- $KF/projects/proj-b/deposits.md")|$(out | grep -cF -- "$KS/")"
+    "$(ps_has_line "$(out)" "- $KF/projects/proj-b/deposits.md — Deposit handling")|$(out | grep -cF -- "$KS/")"
   # Control: the SAME data as a regular file at the same name IS used — so the arm above is
   # refusing the link, not rejecting a malformed entry.
   mksd "$T/cache-w"
   cp "$T/planted.dat" "$T/cache-w/aria-knowledge-$UIDN/$KEYED"
   ps_call "$CFG" "$T/cache-w" "$PROMPT_PAY" "$T/ledger-w"
   r "core_cache_symlink_refused: control — the same data as a regular file is used" 1 \
-    "$(ps_has_line "$(out)" "- $KS/projects/proj-b/deposits.md")"
+    "$(ps_has_line "$(out)" "- $KS/projects/proj-b/deposits.md — Deposit handling")"
 }
 PS_RESULTS=$(ps_body)
 
 # Every `r` call in ps_body reports exactly once; raise this when adding a check.
-PS_EXPECTED=60
+PS_EXPECTED=67
 PS_GOT=0
 PS_TAB=$(printf '\t')
 PS_OLD_IFS=$IFS

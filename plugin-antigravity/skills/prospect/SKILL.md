@@ -120,11 +120,17 @@ Anchor:
 
 ## Step 2: Load Pattern Libraries
 
-Read the canonical pattern library at `<knowledge_folder>/rules/retrospect-patterns.md` (resolved per `~/.gemini/antigravity/aria-knowledge.local.md` `knowledge_folder`). The retrospect pattern library is intentionally shared — most failure-mode patterns (theory-driven refactor, scope creep, abstraction-first, etc.) apply forward as well as backward.
+The canonical libraries (`<knowledge_folder>/rules/retrospect-patterns.md` and `rules/prospect-patterns.md`, resolved per `~/.gemini/antigravity/aria-knowledge.local.md` `knowledge_folder`) hold over a thousand entries, too many to read whole. Load them in parts:
 
-If a `<knowledge_folder>/rules/prospect-patterns.md` file exists, also load that (forward-only patterns may emerge over time and be catalogued separately). Do not require it.
+**Core.** Run `python3 "${CLAUDE_PLUGIN_ROOT}/bin/pattern-library.py" "<knowledge_folder>" core --if-stale`, then read `<knowledge_folder>/rules/pattern-core.md` whole. It holds the canonical patterns that gate logs cited most in the last 90 days, each with its first detection cue and counter-discipline line, and is rebuilt when a week old.
 
 If the plan is detected to belong to a known project (file paths or ticket IDs match a configured `projects_list[<tag>].project_root`), additionally read `<knowledge_folder>/projects/<tag>/retrospect-patterns.md` if it exists, and `<knowledge_folder>/projects/<tag>/prospect-patterns.md` if it exists.
+
+**Search.** Pick the plan's own risk words (the kind of change, the surfaces it touches, the failure it most fears). Search the `##`/`###` headings of the canonical libraries and of `<knowledge_folder>/rules/pattern-candidates.md` for them, and read every matching entry in full.
+
+**State the bound** in the report, so a reader knows what was not loaded: "Pattern libraries: core <n> loaded; canonical + candidates searched by heading for: <words>."
+
+If the script is unavailable (no Bash or no `python3`), read `rules/pattern-core.md` if it exists, then do the project, search and bound parts.
 
 Hold all loaded pattern lists in context for use in §4.4 (Failure-Mode Pattern Check). Do not run pattern detection yet — this step is just loading.
 
@@ -518,12 +524,12 @@ Examples of plan-formation issues this section catches:
 If a behavior matches an existing pattern in the library, cite it. If a behavior is *novel*, prompt the user:
 
 > "Identified a new plan-formation failure pattern: `<pattern-name>`. Add to:
->   1) Canonical (`rules/prospect-patterns.md` — creates if missing) — applies project-agnostic
+>   1) Canonical (a candidate in `rules/pattern-candidates.md`; it moves to `rules/prospect-patterns.md` once a second gate log cites it) — applies project-agnostic
 >   2) Project-specific (`projects/<proj>/prospect-patterns.md`)
 >   3) No — surface in this report only
 > Choose: "
 
-If user chooses 1 or 2, append a new entry to the corresponding file using the same "Pattern entry format" defined in `rules/retrospect-patterns.md`. The new entry's "First identified" field is today's date and the current prospect's filename.
+If user chooses 1 or 2, append a new entry to the corresponding file using the same "Pattern entry format" defined in `rules/retrospect-patterns.md`. The new entry's "First identified" field is today's date and the current prospect's filename. Choice 1 writes the entry to `<knowledge_folder>/rules/pattern-candidates.md` (created if missing), with one added line after its "First identified" line: `destination: rules/prospect-patterns.md`.
 
 ### 4.10. Section 10 — Pre-Execution Evidence Ask (Residual)
 
@@ -597,6 +603,7 @@ After Step 4 produces the report, write outputs to the configured destinations:
   steps_count: <N>
   model: <model executing this gate, e.g. claude-opus-5 — or `unrecorded` if unknown>
   effort: <output of printf '%s\n' "${CLAUDE_EFFORT:-unrecorded}" — run it, copy verbatim; never infer or guess>
+  aria_version: <output of the version command below — run it, copy verbatim>
   sourcing_pass:
     candidates: <N>
     upgraded_validated: <N>
@@ -606,10 +613,15 @@ After Step 4 produces the report, write outputs to the configured destinations:
     no_movement_structural: <N>       # 🚫 needs execution / install / live data / a named human
   patterns_hit: [<pattern-name-1>, <pattern-name-2>]   # from §4.4; empty list if none
   overall_verdict: <PROCEED | PROCEED-WITH-CHANGES | HOLD | KILL>   # from §4.8
+  changes: [<one code per change the verdict requires: falsified-premise | weak-check | missing-work | wrong-target | stale-source | scope | order | other>]   # [] for PROCEED
   related: [<paths to overlapping prior runs — see below>]
   tags: [prospect, <scope>, <project-tag-if-detected>, <pattern-tag-if-applicable>]
   ---
   ```
+
+  **`aria_version:` is read, never typed.** Run `head -1 "${CLAUDE_PLUGIN_ROOT}/version.txt"` and copy the output verbatim; record `unrecorded` if it prints nothing. It is what lets a later analysis tell which plugin version ran a gate.
+
+  **`changes:` names why the plan was sent back** — one code per change the verdict requires, repeats allowed, from this closed set: `falsified-premise` (a premise measured false) · `weak-check` (a test, guard or probe that cannot fail, or cannot see the defect it is for) · `missing-work` (a needed step, consumer, call site or case is absent) · `wrong-target` (a step acts on the wrong file, symbol, unit or environment) · `stale-source` (the plan relied on an out-of-date doc, memory, handoff or version) · `scope` (it should shrink, split or defer) · `order` (sequencing or dependency is wrong) · `other` (the report says what). `PROCEED` ⇒ `changes: []`; `PROCEED-WITH-CHANGES` ⇒ at least one code; `HOLD`/`KILL` ⇒ the codes for what blocks. Each decisive question is one candidate; the three outcomes sum to `candidates`.
 
   **`effort:` is read, never inferred.** Run `printf '%s\n' "${CLAUDE_EFFORT:-unrecorded}"` in Bash and copy the output verbatim. Where the runtime sets `$CLAUDE_EFFORT` (Claude Code does, in each Bash subprocess, to the effort level in effect when it starts; a subagent sees its own level), that output is the recorded level; where it is unset the command prints `unrecorded` — record that rather than a guess. You cannot see your own effort setting (self-reported values disagreed with the harness record on 24% of 140 matched logs).
 
@@ -629,10 +641,12 @@ After Step 4 produces the report, write outputs to the configured destinations:
 
 ### Pattern library write-backs
 If §4.9 produced a novel pattern and the user approved adding it, the pattern entry is written to either:
-- `<knowledge_folder>/rules/prospect-patterns.md` (canonical — created if missing), or
+- `<knowledge_folder>/rules/pattern-candidates.md` (canonical — created if missing; the entry carries `destination: rules/prospect-patterns.md`), or
 - `<knowledge_folder>/projects/<proj>/prospect-patterns.md` (project-specific — created if missing)
 
 Pattern write-backs are *separate* from intake — they go directly to the patterns file, not through backlog review.
+
+After the log is written, run `python3 "${CLAUDE_PLUGIN_ROOT}/bin/pattern-library.py" "<knowledge_folder>" promote "<the log's path>"`. A candidate this log cites that another gate log also cites moves to the library its `destination:` names; put the output in the report. `lock busy, skipped` is not an error: the next gate retries. Then run `python3 "${CLAUDE_PLUGIN_ROOT}/bin/pattern-library.py" "<knowledge_folder>" maintain`: it moves candidates first identified more than 120 days ago and cited by no second log to `archive/pattern-candidates/<YYYY-MM>.md`, leaving a pointer line.
 
 ## Step 7: Soft-Suggest Trigger Logic (Claude-side judgment)
 
