@@ -368,33 +368,20 @@ _FRAME_LEAD_IN = "Another Claude session sent a message:"
 
 
 def strip_harness_frames(prompt: str) -> str:
-    """The user's own words: pastes and harness frames removed (2.60.0 spec A D1).
-
-    Same rules as the shell kt_ps_strip_pasted: a line any block touches is dropped whole, an
-    unterminated block drops everything after it, and the agent hand-back lead-in line is dropped.
+    """The user's own words: pastes and harness frames removed (2.60.1, mirrors the shell
+    kt_ps_strip_pasted). A line a paste touches is dropped whole and an unterminated paste drops the
+    rest (2.58.0 rules). A harness frame is removed only when closed, keeping the words around it on
+    the same line; an unclosed tag is the user typing about it. The hand-back lead-in line is dropped.
     """
-    kept: list[str] = []
-    open_tag: str | None = None
-    for line in prompt.split("\n"):
-        touched = open_tag is not None or line == _FRAME_LEAD_IN
-        rest = line
-        while True:
-            if open_tag is not None:
-                close = "</" + open_tag
-                i = rest.find(close)
-                if i < 0:
-                    break
-                rest, open_tag = rest[i + len(close):], None
-            else:
-                hits = [(rest.find("<" + tag), tag) for tag in _FRAME_TAGS if rest.find("<" + tag) >= 0]
-                if not hits:
-                    break
-                i, tag = min(hits)
-                touched = True
-                rest, open_tag = rest[i + len(tag) + 1:], tag
-        if not touched:
-            kept.append(line)
-    return "\n".join(kept).strip("\n")
+    t = re.sub(r"(?m)^[^\n]*<pasted_content[\s\S]*?</pasted_content>[^\n]*\n?", "", prompt)
+    t = re.sub(r"(?m)^[^\n]*<pasted_content[\s\S]*\Z", "", t, count=1)
+    for tag in _FRAME_TAGS:
+        if tag == "pasted_content":
+            continue
+        t = re.sub(r"<" + tag + r"(>|\s[^>]*>)[\s\S]*?</" + tag + ">", "", t)
+    t = re.sub(r"(?m)^" + re.escape(_FRAME_LEAD_IN) + r"\n?", "", t)
+    t = t.rstrip("\n")
+    return t if t.strip() else ""
 
 
 def active_context_matches(prompt: str, knowledge_folder: Path) -> tuple[list[str], list[str]]:

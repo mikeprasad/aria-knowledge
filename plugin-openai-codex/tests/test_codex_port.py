@@ -680,6 +680,11 @@ def test_strip_harness_frames() -> None:
     assert s("keep\n<pasted_content id=\"p\">\na\n</pasted_content>\nafter") == "keep\nafter"
     assert s("keep\n<pasted_content id=\"z\">\nx") == "keep"
     assert s("plain prompt, no frames") == "plain prompt, no frames"
+    # 2.60.1: a frame is removed only when closed; an unclosed tag is prose; same-line words survive.
+    assert s("I read about <system-reminder tags\nand more") == "I read about <system-reminder tags\nand more"
+    assert s("<system-reminder>x</system-reminder> fix the webhook") == " fix the webhook"
+    assert s("日本語 前 <system-reminder>秘密</system-reminder> 後") == "日本語 前  後"
+    assert s("日本語 <pasted_content id=\"j\">秘密</pasted_content>\nafter") == "after"
 
 
 def test_user_prompt_submit_survives_an_unencodable_prompt() -> None:
