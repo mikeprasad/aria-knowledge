@@ -142,12 +142,14 @@ C="${RUN_ID}P"
 cap "$C" g1 "$P_PAY"; inj "$C" g1; c=$(ctx)
 keys=$(jq -c 'keys' "$SCRATCH/out" 2>/dev/null)
 nonpath=$(printf '%s\n' "$c" | sed 1d | grep -vc '^- /')
-case "$c" in *BODY-SENTINEL*|*" — "*"Deposit handling"*) leak=1 ;; *) leak=0 ;; esac
+# 2.60.0 A3: each pointer carries its index description (" — <desc>"); a file BODY never rides along.
+case "$c" in *BODY-SENTINEL*) leak=1 ;; *) leak=0 ;; esac
+case "$c" in *" — "*"Deposit handling"*) desc=1 ;; *) desc=0 ;; esac
 if [ "$keys" = '["additional_context"]' ] && [ -n "$c" ] && [ "${#c}" -lt 10000 ] \
-   && [ "$nonpath" -eq 0 ] && [ "$leak" -eq 0 ]; then
+   && [ "$nonpath" -eq 0 ] && [ "$leak" -eq 0 ] && [ "$desc" -eq 1 ]; then
   ok "inject_paths_only"
 else
-  bad "inject_paths_only" "keys=$keys len=${#c} non-path lines=$nonpath body/description leak=$leak"
+  bad "inject_paths_only" "keys=$keys len=${#c} non-path lines=$nonpath body leak=$leak description=$desc"
 fi
 
 # --- inject_commits_only_delivered -------------------------------------------------
@@ -176,7 +178,7 @@ p3=$( grep -c "continue" "$(pend "$C" gx).text" 2>/dev/null || true )
 p3s=$( [ -e "$(pend "$C" gx).text" ] && echo y || echo n )
 leak=$(grep -c '{"' "$HOOKLOG" 2>/dev/null)
 cap "$C" g1 "$P_PAY"; inj "$C" g1; c=$(ctx)
-want=$(printf '%s\n' "$c" | sed -n "s|^- $KF/||p" | tr '\n' '|')
+want=$(printf '%s\n' "$c" | sed -n "s|^- $KF/||p" | sed 's/ — .*//' | tr '\n' '|')   # ledger holds paths only
 got=$( { tr "\n" "|" < "$(ledger "$C")"; } 2>/dev/null)
 if [ "$l1" = absent ] && [ "$p1" = kept ] && [ "$l2" = absent ] && [ "$p2" = kept ] \
    && [ "$orphans" -eq 0 ] && [ "${p3:-0}" -eq 0 ] && [ "$p3s" = y ] && [ "${leak:-0}" -eq 0 ] \
