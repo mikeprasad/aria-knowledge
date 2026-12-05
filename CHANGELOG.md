@@ -2,6 +2,37 @@
 
 All notable changes to ARIA will be documented in this file.
 
+## 2.60.0 — 2026-12-05
+
+Three changes from a new value analysis (`docs/value-analysis.md`): active surfacing named the wrong files, gate logs could not say why a plan changed, and the pattern libraries had grown past what a gate can read.
+
+**Active surfacing ignores harness frames and shows each file's description.**
+
+- **Frames are not the task.** A task notification, an agent hand-back, a system reminder, or the "Another Claude session sent a message:" lead-in is stripped before tags are matched, in the hook (Claude Code, Antigravity) and in Codex's adapter. A prompt that is only a frame injects nothing and logs `stripped-only`. Before, the reminder text inside a frame matched tags and surfaced files for work the user never asked about.
+- **Each pointer carries its index description** (`- <path> — <description>`, cut to 120 characters), and the header asks the model to say which files it used and why, or that none applied. The ledger still records paths only.
+- **Not shipped: a two-tag eligibility rule.** It was built, then evaluated on 40 sampled prompts replayed through the real hook and judged blind (59 file pairs): relevant share 5% → 5% at two tags and 7% at three, recall 67% at both, against a pass rule declared before the run (share at least 2× and recall at least 80%). It was reverted. Bound: only 3 files were judged relevant in total, so the run cannot show a relevance gain; it did name fewer irrelevant files (14 → 5).
+- **Open (your call):** whether a single matched project tag should still fire surfacing on its own. This release keeps the 2.58.0 behaviour: it does.
+
+**Gate logs record why a plan changed, and `/audit usage` checks them.**
+
+- `/prospect` logs gain `aria_version` (read from the plugin manifest, never typed) and `changes:`, one code per change the verdict requires from a closed set of 8 (`falsified-premise`, `weak-check`, `missing-work`, `wrong-target`, `stale-source`, `scope`, `order`, `other`). `PROCEED` means no codes; `PROCEED-WITH-CHANGES` needs at least one. `/retrospect` logs gain `aria_version`.
+- `/preflight` logs gain a full frontmatter schema and a verdict rule: any INVALID is NOT-READY; any FAIL is NOT-READY, or READY-WITH-LIMITS when the limit is stated; otherwise READY.
+- New `scripts/check-gate-logs.py` (read-only, run by `usage-metrics.sh`) reports 8 issue kinds with paths, change codes and preflight verdicts. Logs without an `aria_version` line are never flagged for the new fields; their outcome-sum mismatches are one info count. On the author's corpus today: 45 inline `sourcing_pass` blocks, 5 split-sum mismatches, 322 older logs whose outcomes do not sum to candidates.
+- Each port reads its own version: Codex `.codex-plugin/plugin.json`, Antigravity `version.txt`, Cursor `scripts/aria/VERSION`, Cowork records `unrecorded` (no shell).
+
+**Gates read a generated pattern core, then search the full libraries.**
+
+- New `scripts/pattern-library.py`. `core` writes `rules/pattern-core.md`: the canonical patterns gate logs cited most in the last 90 days, each with its count and first detection and counter line (cut to 160 characters), under 40,000 bytes, rebuilt when a week old. Step 2 of `/prospect` and `/retrospect` reads it whole, reads project libraries whole, searches every canonical library's and the candidates file's headings for the work's own risk words, and states that bound in the report.
+- **Backtest** (core built from logs up to 2026-11-02, scored on citations 2026-11-03 → 12-03): full first lines fit 71 entries and covered 42%, under the 45% bar. The window was not the lever (41–44% from 30 to 365 days); cutting each line to 160 characters fits 111 entries in the same 40,000 bytes and covers 54%. `core` + `report` take 0.45 s.
+- New canonical patterns start in `rules/pattern-candidates.md` with a `destination:` line. After writing its log, a gate runs `promote` (a candidate another gate log also cites moves to its library) and `maintain` (a candidate older than 120 days and cited by no second log is archived to `archive/pattern-candidates/<YYYY-MM>.md` with a pointer). Both take an exclusive lock and skip with a printed reason when it is busy. Cowork reads the core if present and leaves promotion to a Claude Code gate.
+- `/audit usage` shows core size, candidates, low-use entries (cited at most once and older than 120 days; reported, never moved) and the share of recent citations outside the core.
+
+**Measured, not changed: the rules digest's reach.** 91% of subagent transcripts (324 of 358) load `aria-rules.md`; 31% of sessions start subagents (median 5, max 35). The digest grew from 21,221 bytes (2.48.2) to 26,160 (+23%), in steps at 2.55.0 and 2.57.5.
+
+**Known minors, not fixed:** a frame tag typed in prose without its closing tag drops the rest of that prompt from surfacing (the unterminated-block rule); 4 of about 110 core entries show an empty detection line because their library uses a different heading.
+
+Ports: Codex `2.60.0-codex.0`, Cursor `2.60.0-cursor.0`, Antigravity `2.60.0`, Cowork `1.8.6`.
+
 ## 2.59.2 — 2026-11-18
 
 **The Bash write check reads sed and perl option grammar** ([#3](https://github.com/mikeprasad/aria-knowledge/issues/3), reported by Matt Abate). `pre-bash-write-resolve.py` decided "edits in place" by testing whether a token was `-i` or started with `-i`, so bundled and long flags were missed: `perl -pi`, `perl -pi.bak`, `perl -lpi`, `perl -0pi`, `perl -Mstrict -pi`, `sed -ni`, `sed --in-place[=SUF]`, `sed --in` and BSD `sed -I`. The same test also reported the script file in `sed -i -f script.sed f`, and `perl -pe '…' f -i`, where perl has stopped reading switches and nothing is edited. The resolver now reads each tool's options a character at a time; an option that takes an argument ends the cluster. A plain regex such as `^-[A-Za-z]*i` was not used: it would report `perl -Mstrict -e` and `perl -Ilib -e`, where the `i` belongs to the module name or path. What the check covers is unchanged (sed/perl/awk in-place edits and `>>` onto source files). New repro `tests/repros/bash-write-inplace-flag-forms.sh` (29 cases; 15 of the original 28 failed on 2.59.1). Codex and Cursor carry the same file; Antigravity does not ship it. Ports: Codex `2.59.2-codex.0`, Cursor `2.59.2-cursor.0`, Antigravity `2.59.2`; Cowork stays 1.8.5 (no change).
