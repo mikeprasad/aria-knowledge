@@ -320,6 +320,19 @@ ps_body() {
   r "core_strip_frames: pasted block and frame in one prompt both go" "keep this|" \
     "$(st "keep this${NL}<pasted_content id=\"p\">${NL}a${NL}</pasted_content>${NL}<system-reminder>${NL}b${NL}</system-reminder>")"
 
+  # 2.60.1: a frame is removed only when closed; an unclosed tag is the user's prose; words on the
+  # same line as a frame survive; offsets never come from jq index() (byte offsets on jq 1.6).
+  r "core_strip_frames: an unclosed frame tag typed in prose is kept" "I read about <system-reminder tags yesterday|and more words|" \
+    "$(st "I read about <system-reminder tags yesterday${NL}and more words")"
+  r "core_strip_frames: words after a closing tag on the same line survive" " fix the webhook|" \
+    "$(st "<system-reminder>x</system-reminder> fix the webhook")"
+  r "core_strip_frames: non-ASCII before a frame does not shift the cut" "日本語 前  後|" \
+    "$(st "日本語 前 <system-reminder>秘密 secret</system-reminder> 後")"
+  r "core_strip_pasted: non-ASCII before a paste still drops that line whole" "after|" \
+    "$(st "日本語 <pasted_content id=\"j\">秘密</pasted_content>${NL}after")"
+  r "core_strip: the stripper takes no offsets from jq index()" 0 \
+    "$(awk '/^kt_ps_strip_pasted\(\)/,/^}/' "$PS_LIB" | grep -vE '^[[:space:]]*#' | grep -cE 'index\(|indices\(' || :)"
+
   # 2.60.0 A3: the pointer carries the index description, cut at 120 characters.
   r "core_pointer_desc: a short description passes through" "Deposit handling" \
     "$(printf '%s' "Deposit handling" | ps_fn kt_ps_pointer_desc)"
@@ -385,7 +398,7 @@ ps_body() {
 PS_RESULTS=$(ps_body)
 
 # Every `r` call in ps_body reports exactly once; raise this when adding a check.
-PS_EXPECTED=67
+PS_EXPECTED=72
 PS_GOT=0
 PS_TAB=$(printf '\t')
 PS_OLD_IFS=$IFS

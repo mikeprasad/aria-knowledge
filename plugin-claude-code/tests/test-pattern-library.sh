@@ -102,4 +102,17 @@ assert_eq "pattern-library promote: an entry appended after the archive footer i
 touch -t 202001010000 "$CORE"
 ( for i in 1 2 3 4; do python3 "$PLY" "$K" core --if-stale >/dev/null 2>"$PL_T/core-err-$i" & done; wait )
 assert_eq "pattern-library core: four concurrent rebuilds all succeed" "0" "$(cat "$PL_T"/core-err-* | grep -c Traceback || :)"
+# --- 2.60.1: older entry shapes still yield a detection and a counter line -------------------
+printf '## bold-shape\n\n**First identified:** 2026-11-01\n\n**Detection cues:** detect bold inline\n\n**Counter-discipline:**\ncounter bold next line\n\n## fires-shape\n\n**First identified:** 2026-11-01\n\n### When it fires\n\n- detect fires\n\n### Do instead\n\ncounter instead\n\n' >> "$K/rules/prospect-patterns.md"
+log prospect/2026-11-30-q.md '[bold-shape, fires-shape]'
+pl core --now 2026-12-01 >/dev/null
+assert_eq "pattern-library core: bold-label fields are read" "Detect: detect bold inline|Counter: counter bold next line" \
+  "$(grep -A3 '^## bold-shape$' "$CORE" | tail -2 | tr '\n' '|' | sed 's/|$//')"
+assert_eq "pattern-library core: 'When it fires' / 'Do instead' are synonyms" "Detect: detect fires|Counter: counter instead" \
+  "$(grep -A3 '^## fires-shape$' "$CORE" | tail -2 | tr '\n' '|' | sed 's/|$//')"
+printf '## bold-in-section\n\n**First identified:** 2026-11-01\n\n### Detection cues\n\n- detect plain\n\n### Counter-discipline\n\n**Name the control first.** then more\n\n' >> "$K/rules/prospect-patterns.md"
+log prospect/2026-11-30-r.md '[bold-in-section]'
+pl core --now 2026-12-01 >/dev/null
+assert_eq "pattern-library core: a bold sentence inside a section is its content, not a new label" "Counter: **Name the control first.** then more" \
+  "$(grep -A3 '^## bold-in-section$' "$CORE" | tail -1)"
 rm -rf "$PL_T"

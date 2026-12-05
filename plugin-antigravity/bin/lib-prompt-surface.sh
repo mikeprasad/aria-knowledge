@@ -154,28 +154,20 @@ kt_ps_strip_pasted() {
     *'Another Claude session sent a message:'*) ;;
     *) [ -n "$_kt_ps_in" ] && printf '%s\n' "$_kt_ps_in"; return 0 ;;
   esac
-  # A line touched by a block is dropped whole, and an unterminated block drops the rest — the
-  # same rules the paste strip always had. Literal index(), not regex: the tag names hold hyphens.
+  # Pastes keep the 2.58.0 rules: a line touched by a paste is dropped whole, and an unterminated
+  # paste drops the rest. A harness frame (2.60.1) is removed only when closed — the harness always
+  # closes it, so an unclosed tag is the user typing about it — and the words around it on the same
+  # line are kept. Regex only, never index(): jq 1.6 index() returns BYTE offsets while slicing
+  # counts characters, so non-ASCII text before a tag would cut in the wrong place.
   printf '%s' "$_kt_ps_in" | jq -Rrs '
-    def opens: ["pasted_content", "task-notification", "agent-message", "system-reminder"];
-    def first_open: . as $s
-      | [opens[] as $o | {o: $o, i: ($s | index("<" + $o))} | select(.i != null)]
-      | min_by(.i);
-    def scan($t):
-      if $t then
-        ("</" + $t) as $c
-        | if index($c) then (.[(index($c) + ($c | length)):] | scan(null)) else $t end
-      else
-        first_open as $f
-        | if $f then (.[($f.i + ($f.o | length) + 1):] | scan($f.o)) else null end
-      end;
-    split("\n")
-    | reduce .[] as $l ({t: null, k: []};
-        .t as $t
-        | if $t or ($l | first_open) or ($l == "Another Claude session sent a message:")
-          then .t = ($l | scan($t))
-          else .k += [$l] end)
-    | .k | join("\n")
+    gsub("(?m)^[^\n]*<pasted_content[\\s\\S]*?</pasted_content>[^\n]*\n?"; "")
+    | sub("(?m)^[^\n]*<pasted_content[\\s\\S]*$"; "")
+    | gsub("<task-notification(>|\\s[^>]*>)[\\s\\S]*?</task-notification>"; "")
+    | gsub("<agent-message(>|\\s[^>]*>)[\\s\\S]*?</agent-message>"; "")
+    | gsub("<system-reminder(>|\\s[^>]*>)[\\s\\S]*?</system-reminder>"; "")
+    | gsub("(?m)^Another Claude session sent a message:\n?"; "")
+    | sub("\n+$"; "")
+    | if test("\\S") then . else empty end
   ' 2>/dev/null
 }
 

@@ -42,6 +42,20 @@ SECTION_RE = re.compile(r"^#{2,4} +(.*?)\s*$")
 LOG_DIRS = ("prospect", "retrospect", "preflight")
 
 
+BOLD_RE = re.compile(r"^\*\*([^*]+?)\*\*:?\s*(.*)$")
+
+
+def field_of(title):
+    """'detect' / 'counter' / None for a section heading or bold label (2.60.1: older entries use
+    inline **Label:** fields and the synonyms below)."""
+    t = title.strip().rstrip(":").strip().lower()
+    if t.startswith("detection") or t in ("when it fires", "trigger", "triggers", "trigger conditions"):
+        return "detect"
+    if t.startswith("counter") or t.startswith("do instead"):
+        return "counter"
+    return None
+
+
 def parse_library(path):
     """{name: {"first": date|None, "detect": str, "counter": str}} for one library file."""
     out, cur, section = {}, None, None
@@ -57,13 +71,19 @@ def parse_library(path):
                 continue
             s = SECTION_RE.match(line)
             if s:
-                title = s.group(1).lower()
-                section = "detect" if title.startswith("detection") else \
-                    "counter" if title.startswith("counter") else None
+                section = field_of(s.group(1))
                 continue
             f = FIRST_RE.match(line)
-            if f and cur["first"] is None:
-                cur["first"] = datetime.date.fromisoformat(f.group(1))
+            if f:
+                if cur["first"] is None:
+                    cur["first"] = datetime.date.fromisoformat(f.group(1))
+                continue
+            b = BOLD_RE.match(line)
+            if b and field_of(b.group(1)):
+                section = field_of(b.group(1))
+                rest = b.group(2).strip()
+                if rest and not cur[section]:
+                    cur[section] = rest
                 continue
             text = line.strip()
             if section and text and not cur[section]:
