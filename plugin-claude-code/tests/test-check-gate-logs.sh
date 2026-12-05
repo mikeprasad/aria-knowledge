@@ -117,4 +117,17 @@ assert_eq "check-gate-logs: a free-text verdict is bucketed, so lines stay <toke
   "$(printf '%s\n' "$OUT_V" | awk '$1=="PREFLIGHT_VERDICT" && $2=="unclassified" {print $3}')"
 assert_eq "check-gate-logs: never edits a log" "$(cksum < "$V/logs/prospect/2026-12-05-file-sum.md")" \
   "$(python3 "$CGL" "$V" >/dev/null 2>&1; cksum < "$V/logs/prospect/2026-12-05-file-sum.md")"
+# --- review fixes: comments, block lists, empty limits ------------------------------------
+W="$CGL_T/review"
+printf '%s\n' "$P_OK" | sed 's/^changes: .*$/changes: [falsified-premise]   # [] for PROCEED/' | mk "$W/logs/prospect/2026-12-05-file-comment.md"
+printf '%s\n' "$P_OK" | sed 's/^changes: .*$/changes:\n  - weak-check\n  - scope/' | mk "$W/logs/prospect/2026-12-05-file-block.md"
+mkdir -p "$W/logs/preflight"; for e in '' '""' '[]' 'none'; do
+  printf -- '---\ntype: preflight\ndate: 2026-12-05\nscope: s\ntarget: t\nmodel: m\neffort: high\naria_version: 2.60.0\nchecks: {P1: FAIL, P2: PASS, P3: PASS, P4: PASS, P5: PASS, P6: PASS}\nverdict: READY-WITH-LIMITS\nlimits: %s\npatterns_hit: []\ntags: [preflight]\n---\n' "$e" > "$W/logs/preflight/2026-12-05-empty-$(printf %s "$e" | cksum | cut -c1-6).md"
+done
+OUT_W=$(cgl "$W") || :
+assert_eq "check-gate-logs: a trailing comment and a block list are read as codes (no mismatch)" "0|0" \
+  "$(kind "$OUT_W" verdict-changes-mismatch)|$(kind "$OUT_W" missing-changes)"
+assert_eq "check-gate-logs: block-list codes are counted" "1|1" \
+  "$(printf '%s\n' "$OUT_W" | awk '$1=="PROSPECT_CHANGES" && $2=="weak-check" {a=$3} $1=="PROSPECT_CHANGES" && $2=="scope" {b=$3} END {print a "|" b}')"
+assert_eq "check-gate-logs: READY-WITH-LIMITS with empty limits is flagged (4 spellings)" 4 "$(kind "$OUT_W" preflight-verdict-rule)"
 rm -rf "$CGL_T"

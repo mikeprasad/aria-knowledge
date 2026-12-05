@@ -635,7 +635,7 @@ If §4.9 produced a novel pattern and the user approved adding it, the pattern e
 
 Pattern write-backs are *separate* from intake — they go directly to the patterns file, not through backlog review.
 
-Cowork cannot run the promote step. The candidate stays in `pattern-candidates.md` until a Claude Code gate whose log also cites it runs `pattern-library.py promote`.
+Cowork cannot run the promote or maintain steps. The candidate stays in `pattern-candidates.md` until a Claude Code gate whose log also cites it runs `pattern-library.py promote`.
 
 ## Step 7: Soft-Suggest Trigger Logic (Claude-side judgment)
 

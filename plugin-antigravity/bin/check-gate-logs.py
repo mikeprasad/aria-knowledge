@@ -107,6 +107,30 @@ def parse(lines):
     return root, inline_keys
 
 
+def changes_codes(fm):
+    """Codes on the `changes:` line (inline list, a trailing `# comment` allowed) or in a `- code`
+    block under it; None when the field is absent."""
+    for i, line in enumerate(fm):
+        if not re.match(r"^changes:", line):
+            continue
+        v = re.sub(r"\s+#.*$", "", line.partition(":")[2]).strip()
+        if v:
+            return inline_list(v) or []
+        codes = []
+        for nxt in fm[i + 1:]:
+            m = re.match(r"^\s+-\s+(\S+)", nxt)
+            if not m:
+                break
+            codes.append(scalar(m.group(1)))
+        return codes
+    return None
+
+
+def limits_stated(v):
+    t = re.sub(r"\s+#.*$", "", v).strip() if isinstance(v, str) else ""
+    return t.lower() not in ("", '""', "''", "[]", "none", "null", "~")
+
+
 def as_int(v):
     try:
         return int(str(v).strip())
@@ -193,11 +217,10 @@ def main():
                     else:
                         legacy_sum += 1
             if kind_dir == "prospect" and new:
-                raw = next((l for l in fm if re.match(r"^changes:", l)), None)
-                if raw is None:
+                codes = changes_codes(fm)
+                if codes is None:
                     issues["missing-changes"].append(rel)
                 else:
-                    codes = inline_list(raw.partition(":")[2]) or []
                     if any(c not in CODES for c in codes):
                         issues["unknown-change-code"].append(rel)
                     for c in codes:
@@ -218,7 +241,7 @@ def main():
                     if any(f not in data for f in PREFLIGHT_FIELDS) or v not in VERDICTS \
                             or not isinstance(checks, dict):
                         issues["preflight-field"].append(rel)
-                    elif v not in expected_verdict(checks, str(data.get("limits", "")).strip()):
+                    elif v not in expected_verdict(checks, limits_stated(data.get("limits"))):
                         issues["preflight-verdict-rule"].append(rel)
     for k in KINDS:
         print(f"GATE_LOG_ISSUE {k} {len(issues[k])}")

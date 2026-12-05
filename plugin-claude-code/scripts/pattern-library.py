@@ -96,7 +96,7 @@ def patterns_hit(path):
             block = False
         m = re.match(r"^patterns_hit:\s*(.*)$", line)
         if m:
-            v = m.group(1).strip()
+            v = re.sub(r"\s+#.*$", "", m.group(1)).strip()   # a template comment may trail the list
             if v.startswith("[") and v.endswith("]"):
                 names += [x.strip().strip("`'\"") for x in v[1:-1].split(",") if x.strip()]
             elif v == "":
@@ -152,10 +152,7 @@ def core(kf, now, if_stale, cap):
         body.append(block)
         size += len(block.encode())
         n += 1
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        fh.write(head + "".join(body))
-    os.replace(tmp, path)
+    write_atomic(path, head + "".join(body))   # per-process temp: concurrent rebuilds do not collide
     print(f"PATTERN_CORE wrote {n} entries, {size} bytes")
 
 
@@ -222,17 +219,22 @@ def write_atomic(path, text):
 def split_candidates(text):
     """(preamble, [(name, block)], footer) — blocks run from one entry heading to the next."""
     lines = text.split("\n")
-    pre, blocks, footer, cur = [], [], [], None
-    for i, line in enumerate(lines):
+    # An entry appended below the footer (a gate appends at the end of the file) is still an
+    # entry: only non-entry lines that follow the footer heading belong to the footer.
+    pre, blocks, footer, cur, in_footer = [], [], [], None, False
+    for line in lines:
         if line.strip() == FOOTER:
-            footer = lines[i:]
-            break
+            in_footer, cur = True, None
+            footer.append(line)
+            continue
         m = ENTRY_RE.match(line)
         if m:
             cur = [m.group(1), [line]]
             blocks.append(cur)
         elif cur:
             cur[1].append(line)
+        elif in_footer:
+            footer.append(line)
         else:
             pre.append(line)
     return pre, [(n, "\n".join(b).rstrip("\n") + "\n") for n, b in blocks], footer
@@ -315,7 +317,7 @@ def maintain(kf, now):
         os.makedirs(os.path.dirname(ar), exist_ok=True)
         prior = open(ar, encoding="utf-8").read() if os.path.exists(ar) else ""
         write_atomic(ar, (prior.rstrip("\n") + "\n\n" if prior else "") + "\n".join(b for _, b in moved))
-        footer = footer or [FOOTER, ""]
+        footer = [l for l in footer if l.strip()] or [FOOTER]
         footer = footer + [f"- {n} → {rel} ({now.isoformat()})" for n, _ in moved]
         write_atomic(cf, join_candidates(pre, keep, footer))
         for n, _ in moved:

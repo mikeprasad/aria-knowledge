@@ -633,7 +633,7 @@ If §4.9 produced a novel pattern and the user approved adding it, the pattern e
 
 Pattern write-backs are *separate* from intake — they go directly to the patterns file, not through backlog review.
 
-After the log is written, run `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/bin/pattern-library.py" "<knowledge_folder>" promote "<the log's path>"`. A candidate this log cites that another gate log also cites moves to the library its `destination:` names; put the output in the report. `lock busy, skipped` is not an error: the next gate retries.
+After the log is written, run `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/bin/pattern-library.py" "<knowledge_folder>" promote "<the log's path>"`. A candidate this log cites that another gate log also cites moves to the library its `destination:` names; put the output in the report. `lock busy, skipped` is not an error: the next gate retries. Then run `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/bin/pattern-library.py" "<knowledge_folder>" maintain`: it moves candidates first identified more than 120 days ago and cited by no second log to `archive/pattern-candidates/<YYYY-MM>.md`, leaving a pointer line.
 
 ## Step 7: Soft-Suggest Trigger Logic (Claude-side judgment)
 

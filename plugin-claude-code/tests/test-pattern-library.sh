@@ -92,4 +92,14 @@ LP=$!; sleep 1
 assert_eq "pattern-library: a held lock skips with a printed reason" "pattern-library: lock busy, skipped" \
   "$(ARIA_PL_LOCK_WAIT=0.5 python3 "$PLY" "$K" maintain --now 2026-12-01 2>&1 || :)"
 wait "$LP" 2>/dev/null || :
+# --- review fixes (2.60.0 final review) -------------------------------------------------
+cand cand-late 2026-11-20 >> "$CF"   # appended below the "## Archived candidates" footer, as a gate would
+log prospect/2026-11-28-p4.md '[cand-late]   # template comment'
+log prospect/2026-11-28-p5.md '[cand-late]'
+pl promote "$K/logs/prospect/2026-11-28-p5.md" >/dev/null
+assert_eq "pattern-library promote: an entry appended after the archive footer is still promoted (and a commented patterns_hit counts)" "1|0" \
+  "$(hc "$K/rules/retrospect-patterns.md" cand-late)|$(hc "$CF" cand-late)"
+touch -t 202001010000 "$CORE"
+( for i in 1 2 3 4; do python3 "$PLY" "$K" core --if-stale >/dev/null 2>"$PL_T/core-err-$i" & done; wait )
+assert_eq "pattern-library core: four concurrent rebuilds all succeed" "0" "$(cat "$PL_T"/core-err-* | grep -c Traceback || :)"
 rm -rf "$PL_T"

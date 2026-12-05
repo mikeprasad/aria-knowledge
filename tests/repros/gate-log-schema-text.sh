@@ -55,7 +55,7 @@ for f in prospect retrospect; do
       'Pattern libraries: core <n> loaded; canonical + candidates searched by heading for: <words>.' 'If the script is unavailable'; do
     case "$S2" in *"$needle"*) ok "$f Step 2: $needle" ;; *) bad "$f Step 2: $needle" "absent" ;; esac
   done
-  for needle in 'rules/pattern-candidates.md' 'destination:' 'pattern-library.py" "<knowledge_folder>" promote'; do
+  for needle in 'rules/pattern-candidates.md' 'destination:' 'pattern-library.py" "<knowledge_folder>" promote' 'pattern-library.py" "<knowledge_folder>" maintain'; do
     case "$WB" in *"$needle"*) ok "$f write-backs: $needle" ;; *) bad "$f write-backs: $needle" "absent" ;; esac
   done
 done
