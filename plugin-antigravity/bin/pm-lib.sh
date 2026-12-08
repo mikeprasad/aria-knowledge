@@ -118,13 +118,16 @@ apm_assist_status_path() {
 # apm_write_assist_status SECTION_KEY JSON_OBJECT
 # Deep-merge {SECTION_KEY: JSON_OBJECT} into the overlay (create with {"schema":1} if absent).
 # Preserves sibling keys and prior fields within the section. Best-effort; never errors out a caller.
+# A null value DELETES that key — the only way to clear a field, since a merge never removes one.
+# (A success passes reason:null so the previous failure's reason does not sit beside result:ok.)
 apm_write_assist_status() {
   _f=$(apm_assist_status_path); _d=$(dirname "$_f")
   mkdir -p "$_d" 2>/dev/null || return 0
   [ -f "$_f" ] || printf '{"schema":1}\n' > "$_f"
   _tmp="$_f.tmp.$$"
   if jq --arg k "$1" --argjson v "$2" \
-       '.[$k] = ((.[$k] // {}) + $v) | .schema = (.schema // 1)' "$_f" > "$_tmp" 2>/dev/null; then
+       '.[$k] = (((.[$k] // {}) + $v) | with_entries(select(.value != null))) | .schema = (.schema // 1)' \
+       "$_f" > "$_tmp" 2>/dev/null; then
     mv "$_tmp" "$_f"
   else
     rm -f "$_tmp" 2>/dev/null || true

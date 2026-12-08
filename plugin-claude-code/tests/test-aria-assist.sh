@@ -16,6 +16,15 @@ assert_eq "assist: time preserved"   "08:30"      "$(jq -r '.schedule.time' "$AS
 assert_eq "assist: label preserved"  "com.aria.morning" "$(jq -r '.schedule.label' "$ASF" 2>/dev/null)"
 assert_eq "assist: sibling lastRun"  "2026-06-09" "$(jq -r '.lastRun.digest' "$ASF" 2>/dev/null)"
 
+# --- a null value DELETES its key; other fields in the section are kept ---
+( export KT_KNOWLEDGE_FOLDER="$AS_KF"; export KT_CONFIG="$APM_TMP/as/absent.md"
+  . "$BIN/pm-lib.sh"
+  apm_write_assist_status lastRun '{"result":"error","reason":"claude-failed"}'
+  apm_write_assist_status lastRun '{"result":"ok","reason":null}' )
+assert_eq "assist: null deletes the key"   "false"      "$(jq -r '.lastRun | has("reason")' "$ASF" 2>/dev/null)"
+assert_eq "assist: non-null still merges"  "ok"         "$(jq -r '.lastRun.result' "$ASF" 2>/dev/null)"
+assert_eq "assist: untouched field kept"   "2026-06-09" "$(jq -r '.lastRun.digest' "$ASF" 2>/dev/null)"
+
 # --- pm-schedule.sh writes schedule status on install + flips enabled on --uninstall ---
 SC="$APM_TMP/sched"; mkdir -p "$SC/home/Library/LaunchAgents" "$SC/knowledge"
 printf -- '---\nknowledge_folder: %s/knowledge\npm_schedule_time: 08:30\n---\n' "$SC" > "$SC/cfg.md"

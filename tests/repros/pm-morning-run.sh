@@ -171,6 +171,25 @@ assert_eq "AC3c at is updated even on a failed run" "0" \
   "$([ "$(pm_status at)" = "1999-01-01T00:00:00Z" ] && echo 1 || echo 0)"
 
 # ===========================================================================
+# AC3f — A SUCCESS CLEARS THE LAST FAILURE'S REASON. Every other arm runs in a fresh sandbox, so
+# none of them ever saw a failure FOLLOWED by a success — and lastRun is merged, not replaced, so
+# a success that does not delete `reason` leaves `result: ok` beside the previous run's
+# `reason: claude-failed` (seen in a real status file). `reason` describes a failure only; the
+# last good `digest` is kept on purpose (AC3c). Asserts key ABSENCE, not emptiness: pm_status
+# reads an absent key and a null one as the same empty string.
+# ===========================================================================
+pm_env
+pm_stub_claude 'exit 3'
+pm_run
+assert_eq "AC3f setup: the first run fails with a reason" "claude-failed" "$(pm_status reason)"
+pm_stub_claude 'printf "# digest\n" > '"$T_KF"'/pm-reviews/2099-05-06.md'
+pm_run
+assert_eq "AC3f a later success reports ok" "ok" "$(pm_status result)"
+assert_eq "AC3f a later success deletes the failure's reason key" "false" \
+  "$("$REAL_JQ" -r '.lastRun | has("reason")' "$STATUS" 2>/dev/null)"
+assert_eq "AC3f a later success records its own digest" "2099-05-06" "$(pm_status digest)"
+
+# ===========================================================================
 # AC4 — a failed run must not claim success. Observed through the osascript stub, which
 # records the real pm-notify.sh invocation rather than us inferring it.
 # ===========================================================================

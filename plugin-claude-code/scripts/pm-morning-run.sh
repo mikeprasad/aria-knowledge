@@ -128,11 +128,13 @@ fi
 # Collapsing both to conditional makes those two diagnoses indistinguishable.
 # ⚑ apm_write_assist_status MERGES into lastRun, so omitting `digest` PRESERVES the prior value.
 # `summary` is likewise only written on success, so a failure cannot republish a stale line.
+# The merge also means a success must CLEAR `reason` (null deletes the key), or the last failure's
+# reason survives beside `result: ok` (AC3f).
 _now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 if [ "$RESULT" = "ok" ]; then
   _status=$(jq -n --arg at "$_now" --arg r "$RESULT" --arg d "$DIGEST_NAME" \
     --arg s "$(cat "$OUTDIR/.last-summary" 2>/dev/null || echo '')" \
-    '{at:$at, result:$r, digest:$d, summary:$s}')
+    '{at:$at, result:$r, digest:$d, summary:$s, reason:null}')
 else
   _status=$(jq -n --arg at "$_now" --arg r "$RESULT" --arg rs "$REASON" \
     '{at:$at, result:$r, reason:$rs}')
